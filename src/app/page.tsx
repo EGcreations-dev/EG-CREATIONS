@@ -83,7 +83,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
   const params = await searchParams;
   // Le carnet présente un échantillon varié du catalogue en ligne.
   const allFabrics = await db.fabric.findMany({
-    where: { online: true },
+    where: { online: true, usage: "costume" },
     orderBy: { sortOrder: "asc" },
     select: { id: true, color: true, pattern: true, image: true },
   });

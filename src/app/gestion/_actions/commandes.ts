@@ -25,12 +25,22 @@ import {
   requiredText,
 } from "./shared";
 
+const maybeId = z
+  .string()
+  .max(40)
+  .optional()
+  .transform((s) => s || null);
+
 const createSchema = z.object({
   clientId: z.string().min(1, "Choisissez un client").max(40),
   piece: requiredText("Indiquez la pièce commandée", 120),
   fabricId: z.string().min(1, "Choisissez un tissu du catalogue").max(40),
   lapelStyleId: optionalId,
   vestStyleId: optionalId,
+  // Absents du formulaire quand le catalogue n'a ni tissu de chemise ni bouton.
+  shirtFabricId: maybeId,
+  buttonId: maybeId,
+  shirtButtonId: maybeId,
   details: optionalText(2000),
   price: optionalCents,
   deposit: optionalCents,
@@ -56,6 +66,15 @@ export async function createOrder(_prev: FormState, formData: FormData): Promise
   if (styleIds.length && (await db.style.count({ where: { id: { in: styleIds } } })) !== new Set(styleIds).size) {
     return fieldError(values, "lapelStyleId", "Ce style n'existe plus.");
   }
+  if (data.shirtFabricId && !(await db.fabric.findUnique({ where: { id: data.shirtFabricId }, select: { id: true } }))) {
+    return fieldError(values, "shirtFabricId", "Ce tissu n'existe plus.");
+  }
+  for (const field of ["buttonId", "shirtButtonId"] as const) {
+    const buttonId = data[field];
+    if (buttonId && !(await db.button.findUnique({ where: { id: buttonId }, select: { id: true } }))) {
+      return fieldError(values, field, "Ce bouton n'existe plus.");
+    }
+  }
 
   const order = await db.order.create({
     data: {
@@ -65,6 +84,9 @@ export async function createOrder(_prev: FormState, formData: FormData): Promise
       fabricLabel: fabric.name,
       lapelStyleId: data.lapelStyleId,
       vestStyleId: data.vestStyleId,
+      shirtFabricId: data.shirtFabricId,
+      buttonId: data.buttonId,
+      shirtButtonId: data.shirtButtonId,
       details: data.details,
       priceCents: data.price,
       depositCents: data.deposit,

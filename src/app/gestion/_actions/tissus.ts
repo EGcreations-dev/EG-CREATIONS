@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth0";
-import { FABRIC_COLORS, FABRIC_FAMILIES, FABRIC_PATTERNS } from "@/lib/constants";
+import { CARE_OPTIONS, FABRIC_COLORS, FABRIC_FAMILIES, FABRIC_PATTERNS, FABRIC_USAGES } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/format";
 import type { FormState } from "@/components/gestion/util";
@@ -22,6 +22,7 @@ const fabricSchema = z.object({
     .transform((s) => s || null),
   pattern: choice(FABRIC_PATTERNS),
   family: choice(FABRIC_FAMILIES),
+  usage: choice(FABRIC_USAGES),
   gamme: requiredText("Indiquez la gamme, par exemple Super 120", 60),
   bookId: optionalId,
   suitPrice: optionalCents,
@@ -52,7 +53,9 @@ export async function saveFabric(_prev: FormState, formData: FormData): Promise<
   const parsed = fabricSchema.safeParse(values);
   if (!parsed.success) return invalid(values, parsed.error);
   const { id: fabricId, suitPrice, ...fields } = parsed.data;
-  const data = { ...fields, suitPriceCents: suitPrice };
+  // Cases cochées : une par propriété d'entretien.
+  const care = Object.keys(CARE_OPTIONS).filter((c) => formData.get(`care-${c}`) === "on").join(",");
+  const data = { ...fields, care, suitPriceCents: suitPrice };
 
   if (fabricId) {
     // L'identifiant public ne change pas avec le nom : les créations des clients y restent attachées.
@@ -84,6 +87,7 @@ export async function setFabricOnline(_prev: FormState, formData: FormData): Pro
 }
 
 const filterSchema = z.object({
+  usage: z.string().max(20).default(""),
   livre: z.string().max(40),
   gamme: z.string().max(60),
   couleur: z.string().max(40),
@@ -101,6 +105,7 @@ export async function setFabricsOnline(_prev: FormState, formData: FormData): Pr
   const { count } = await db.fabric.updateMany({
     where: {
       online: !online,
+      usage: f.usage || undefined,
       bookId: f.livre === "hors-livre" ? null : f.livre || undefined,
       gamme: f.gamme || undefined,
       colorName: f.couleur || undefined,

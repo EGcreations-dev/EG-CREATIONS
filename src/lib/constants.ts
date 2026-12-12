@@ -67,9 +67,49 @@ export function patternKind(pattern: string): PatternKind {
 }
 
 export const FABRIC_COLORS = [
-  "Noir", "Anthracite", "Gris", "Gris clair", "Écru", "Beige", "Marron", "Bordeaux", "Rouge", "Orange",
+  "Noir", "Anthracite", "Gris", "Gris clair", "Blanc", "Écru", "Beige", "Marron", "Bordeaux", "Rouge", "Orange",
   "Rose", "Lilas", "Violet", "Vert", "Gris vert", "Bleu", "Bleu ciel", "Bleu marine",
 ] as const;
+
+/** Usage d'un tissu ou d'une liasse : costume (veste, pantalon, gilet) ou chemise. */
+export const FABRIC_USAGES = {
+  costume: "Costume",
+  chemise: "Chemise",
+} as const;
+export type FabricUsage = keyof typeof FABRIC_USAGES;
+
+/** Propriétés d'entretien d'un tissu, stockées séparées par des virgules. */
+export const CARE_OPTIONS = {
+  "anti-froissage": "Anti-froissage",
+  "non-repassage": "Non repassage",
+  "sechage-rapide": "Séchage rapide",
+} as const;
+export type CareOption = keyof typeof CARE_OPTIONS;
+
+/** Entretien lisible : "anti-froissage,non-repassage" devient « Anti-froissage, non repassage ». */
+export function careLabel(care: string): string {
+  const labels = care
+    .split(",")
+    .filter((c): c is CareOption => c in CARE_OPTIONS)
+    .map((c) => CARE_OPTIONS[c]);
+  return labels.map((l, i) => (i === 0 ? l : l.toLowerCase())).join(", ");
+}
+
+/** Familles de boutons de la collection du fournisseur. */
+export const BUTTON_CATEGORIES = {
+  "costume-manteau": "Costume & manteau",
+  chemise: "Chemise",
+  corne: "Corne véritable",
+} as const;
+export type ButtonCategory = keyof typeof BUTTON_CATEGORIES;
+
+/**
+ * Image publique d'un bouton : la photo envoyée depuis la gestion (servie par /api/boutons, l'adresse
+ * change avec la photo), sinon l'image de l'import. Jamais la référence fournisseur.
+ */
+export function buttonImage(b: { slug: string; image: string | null; hasPhoto: boolean; updatedAt: Date }): string | null {
+  return b.hasPhoto ? `/api/boutons/${b.slug}/${b.updatedAt.getTime().toString(36)}` : b.image;
+}
 
 export const STYLE_CATEGORIES = {
   revers: "Revers",

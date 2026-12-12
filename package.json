@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "modele:inspecter": "node scripts/inspecter-modele.mjs",
+    "modele:optimiser": "gltf-transform optimize --compress meshopt --texture-compress webp --texture-size 2048 --simplify false --join false --palette false --prune-attributes false",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -10,22 +12,28 @@
     "db:push": "node --env-file-if-exists=.env.local --env-file-if-exists=.env node_modules/prisma/build/index.js db push",
     "db:seed": "node --env-file-if-exists=.env.local --env-file-if-exists=.env --import tsx prisma/seed.ts",
     "import:catalogue": "node --env-file-if-exists=.env.local --env-file-if-exists=.env --import tsx scripts/import-catalogue.ts",
+    "test:references": "node --env-file-if-exists=.env.local --env-file-if-exists=.env --test tests/references.test.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "^4.33.0",
     "@prisma/client": "^6.19.3",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "next": "^15.5.29",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "stripe": "^23.2.0",
+    "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "prisma": "^6.19.3",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",

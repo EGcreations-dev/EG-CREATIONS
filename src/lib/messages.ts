@@ -14,6 +14,8 @@ type Appointment = {
   phone: string;
   email: string | null;
   message: string | null;
+  /** Création de l'atelier ou réponses du questionnaire jointes à la demande. */
+  creation?: string | null;
 };
 
 const needOf = (a: Appointment) => (NEEDS as Record<string, string>)[a.need] ?? a.need;
@@ -37,11 +39,27 @@ export function notifyAtelierOfRequest(a: Appointment): Promise<boolean> {
       `Téléphone : ${a.phone}`,
       a.email ? `E-mail : ${a.email}` : "",
       a.message ? `Message : ${a.message}` : "",
+      a.creation ? `\nJoint à la demande :\n${a.creation}` : "",
       "",
       `Confirmer ou annuler : ${appBaseUrl()}/gestion/rendez-vous`,
     ]
       .filter((line, i, all) => line !== "" || all[i - 1] !== "")
       .join("\n"),
+  });
+}
+
+/** Prévient l'atelier qu'un client vient d'envoyer une création depuis l'atelier de création. */
+export function notifyAtelierOfCreation(c: { name: string; email: string; title: string; summary: string }): Promise<boolean> {
+  return sendMail({
+    to: atelierEmail(),
+    replyTo: c.email || undefined,
+    subject: `Nouvelle création envoyée : ${c.name}, ${c.title}`,
+    text: [
+      `${c.name}${c.email ? ` (${c.email})` : ""} vous envoie sa création « ${c.title} » :`,
+      c.summary,
+      "",
+      `La retrouver et préparer la commande : ${appBaseUrl()}/gestion`,
+    ].join("\n"),
   });
 }
 

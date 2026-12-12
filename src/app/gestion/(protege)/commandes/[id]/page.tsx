@@ -10,6 +10,7 @@ import { requireAdmin } from "@/lib/auth0";
 import { fabricSwatchStyle, MEASUREMENTS, ORDER_STEPS } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { euros, isoDay, shortDate } from "@/lib/format";
+import { supplierRef } from "@/lib/auth0";
 
 export const metadata: Metadata = { title: "Commande" };
 
@@ -40,16 +41,27 @@ function measurementLines(json: string | null): string[] {
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  const order = await db.order.findUnique({ where: { id }, include: { client: true, fabric: true, lapelStyle: true, vestStyle: true },
+  const order = await db.order.findUnique({ where: { id }, include: {
+      client: true,
+      fabric: true,
+      lapelStyle: true,
+      vestStyle: true,
+      shirtFabric: true,
+      button: { omit: { photo: true } },
+      shirtButton: { omit: { photo: true } },
+    },
   });
   if (!order) notFound();
 
   // Texte prêt à envoyer au fournisseur : références du tissu et des styles, puis les mesures du client.
   const supplier = [
-    ["Tissu", order.fabric?.reference],
-    ["Revers", order.lapelStyle?.reference],
-    ["Gilet", order.vestStyle?.reference],
-  ].filter((line): line is [string, string] => Boolean(line[1]));
+    ["Tissu", supplierRef(order.fabric?.reference), order.fabricLabel],
+    ["Revers", supplierRef(order.lapelStyle?.reference), order.lapelStyle?.name],
+    ["Gilet", supplierRef(order.vestStyle?.reference), order.vestStyle?.name],
+    ["Tissu chemise", supplierRef(order.shirtFabric?.reference), order.shirtFabric?.name],
+    ["Boutons", supplierRef(order.button?.reference), order.button?.name],
+    ["Boutons chemise", supplierRef(order.shirtButton?.reference), order.shirtButton?.name],
+  ].filter((line): line is [string, string, string] => Boolean(line[1]));
   const measures = measurementLines(order.client.measurements);
   const supplierText = [
     ...supplier.map(([label, reference]) => `${label} ${reference}`),
@@ -76,6 +88,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {order.fabric ? <Chip style={fabricSwatchStyle(order.fabric.color, order.fabric.pattern, order.fabric.image)} /> : null}
               {order.fabricLabel}
             </Line>
+            {order.shirtFabric ? (
+              <Line label="Chemise">
+                <Chip style={fabricSwatchStyle(order.shirtFabric.color, order.shirtFabric.pattern, order.shirtFabric.image)} />
+                {order.shirtFabric.name}
+              </Line>
+            ) : null}
+            {order.button ? <Line label="Boutons">{order.button.name}</Line> : null}
+            {order.shirtButton ? <Line label="Boutons de chemise">{order.shirtButton.name}</Line> : null}
             <Line label="Étape">
               <Pill tone={ORDER_TONE[order.step]}>{labelOf(ORDER_STEPS, order.step)}</Pill>
             </Line>
@@ -127,10 +147,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <p className="text-slate">Le tissu de cette commande n&apos;a pas de référence fournisseur.</p>
         ) : (
           <dl>
-            {supplier.map(([label, reference]) => (
+            {supplier.map(([label, reference, name]) => (
               <Line key={label} label={label}>
-                <strong>{reference}</strong>
-                {label === "Tissu" ? `, ${order.fabricLabel}` : `, ${(label === "Revers" ? order.lapelStyle : order.vestStyle)?.name}`}
+                <strong>{reference}</strong>, {name}
               </Line>
             ))}
           </dl>

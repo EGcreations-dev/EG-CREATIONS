@@ -8,12 +8,16 @@ import {
   CUT_IDS,
   LAPELS,
   LAPEL_IDS,
+  SHARE_KEYS,
   cleanInitials,
   configSchema,
   defaultTitle,
+  parseShared,
+  type AtelierButton,
   type AtelierStyle,
   type Config,
 } from "@/components/atelier/options";
+import { buttonImage } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "Atelier de création",
@@ -21,9 +25,9 @@ export const metadata: Metadata = {
     "Composez votre costume sur mesure : coupe, tissu, revers, boutons et doublure. Enregistrez votre création puis réservez l'essayage avec le tailleur.",
 };
 
-// Paramètres d'URL acceptés : une création à rouvrir, ou une proposition du questionnaire conseil.
-const PARAMS = ["creation", "sex", "cut", "lapel", "btn", "neck", "lining", "fabricId"] as const;
-const CHOICES = ["sex", "cut", "lapel", "btn", "neck"] as const;
+// Paramètres d'URL acceptés : une création à rouvrir, ou une composition (lien de partage,
+// proposition du questionnaire conseil) champ par champ.
+const PARAMS = ["creation", ...SHARE_KEYS] as const;
 
 function parseConfig(json: string): Config | null {
   try {
@@ -39,36 +43,50 @@ export default async function AtelierPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const raw = await searchParams;
-  const params: Partial<Record<(typeof PARAMS)[number], string>> = {};
+  const params: Partial<Record<string, string>> = {};
   for (const key of PARAMS) {
     const value = raw[key];
     if (typeof value === "string" && value) params[key] = value;
   }
 
   // Le chemin complet survit à l'inscription : la proposition du questionnaire n'est pas perdue.
-  const query = new URLSearchParams(params).toString();
+  const query = new URLSearchParams(params as Record<string, string>).toString();
   const customer = await requireCustomer(query ? `/atelier?${query}` : "/atelier");
 
-  // Seuls les champs publics partent vers le navigateur : jamais la référence fournisseur.
-  const [rows, styles] = await Promise.all([
+  // Seuls les champs publics partent vers le navigateur : jamais la référence fournisseur. Les tissus et
+  // les boutons y sont désignés par leur identifiant public (slug).
+  const fabricSelect = {
+    id: true,
+    slug: true,
+    name: true,
+    color: true,
+    colorName: true,
+    pattern: true,
+    image: true,
+    family: true,
+    gamme: true,
+    suitPriceCents: true,
+    formal: true,
+    light: true,
+    bold: true,
+    care: true,
+    book: { select: { name: true } },
+  } as const;
+  const [rows, shirtRows, buttonRows, styles] = await Promise.all([
     db.fabric.findMany({
+      where: { online: true, usage: "costume" },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: fabricSelect,
+    }),
+    db.fabric.findMany({
+      where: { online: true, usage: "chemise" },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: fabricSelect,
+    }),
+    db.button.findMany({
       where: { online: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        color: true,
-        colorName: true,
-        pattern: true,
-        image: true,
-        family: true,
-        gamme: true,
-        suitPriceCents: true,
-        formal: true,
-        light: true,
-        bold: true,
-        book: { select: { name: true } },
-      },
+      select: { slug: true, name: true, category: true, color: true, image: true, photoType: true, updatedAt: true, supplementCents: true },
     }),
     db.style.findMany({
       where: { online: true, category: { in: ["revers", "gilet"] } },
@@ -76,7 +94,25 @@ export default async function AtelierPage({
       select: { id: true, category: true, name: true, description: true, widthCm: true, shape: true, compatible: true },
     }),
   ]);
-  const fabrics = rows.map(({ book, suitPriceCents, ...f }) => ({ ...f, priceCents: suitPriceCents, book: book?.name ?? null }));
+  // Identifiant public : le slug. Les créations enregistrées avant lui gardent l'identifiant de la base.
+  const toFabric = ({ book, suitPriceCents, slug, id, care, ...f }: (typeof rows)[number]) => ({
+    ...f,
+    id: slug ?? id,
+    care: care.split(",").filter(Boolean),
+    priceCents: suitPriceCents,
+    book: book?.name ?? null,
+  });
+  const fabrics = rows.map(toFabric);
+  const shirtFabrics = shirtRows.map(toFabric);
+  const publicId = new Map([...rows, ...shirtRows].flatMap((f) => [[f.id, f.slug ?? f.id] as const, [f.slug ?? f.id, f.slug ?? f.id] as const]));
+  const buttons: AtelierButton[] = buttonRows.map((b) => ({
+    id: b.slug,
+    name: b.name,
+    category: b.category,
+    color: b.color,
+    image: buttonImage({ ...b, hasPhoto: b.photoType != null }),
+    supplementCents: b.supplementCents,
+  }));
   const toStyle = ({ category: _category, compatible, ...s }: (typeof styles)[number]): AtelierStyle => ({
     ...s,
     compatible: compatible.split(",").filter(Boolean),
@@ -114,6 +150,23 @@ export default async function AtelierPage({
   }
 
   const isOnline = (id: string | undefined) => fabrics.some((f) => f.id === id);
+  const isShirt = (id: string | null | undefined) => (id && shirtFabrics.some((f) => f.id === id) ? id : null);
+  const isButton = (id: string | null | undefined) => (id && buttons.some((b) => b.id === id) ? id : null);
+  /** Ancien identifiant de base, ou slug : toujours le slug. */
+  const toPublic = (id: string | null | undefined) => (id ? (publicId.get(id) ?? id) : null);
+  /** Tissus et boutons retirés de la vente depuis : on garde la création, avec les choix encore en ligne. */
+  const available = (c: Config): Config => {
+    const fabricId = toPublic(c.fabricId) ?? fabrics[0].id;
+    const trouserFabricId = toPublic(c.trouserFabricId);
+    return {
+      ...c,
+      fabricId: isOnline(fabricId) ? fabricId : fabrics[0].id,
+      trouserFabricId: trouserFabricId && isOnline(trouserFabricId) ? trouserFabricId : null,
+      shirtFabric: isShirt(c.shirtFabric),
+      button: isButton(c.button),
+      shirtButton: isButton(c.shirtButton),
+    };
+  };
 
   let initial: Config = {
     sex: "homme",
@@ -134,6 +187,9 @@ export default async function AtelierPage({
     collar: "classique",
     tie: 0,
     shoes: "noir",
+    shirtFabric: null,
+    button: null,
+    shirtButton: null,
     // Initiales du client, sauf si son nom est en réalité une adresse e-mail.
     initials: customer.name.includes("@")
       ? ""
@@ -147,21 +203,13 @@ export default async function AtelierPage({
   const savedConfig = saved && parseConfig(saved.config);
 
   if (saved && savedConfig) {
-    // Tissu retiré de la vente depuis : on garde la création, avec le premier tissu en ligne.
-    initial = isOnline(savedConfig.fabricId) ? savedConfig : { ...savedConfig, fabricId: fabrics[0].id };
-    if (initial.trouserFabricId && !isOnline(initial.trouserFabricId)) initial = { ...initial, trouserFabricId: null };
+    initial = available(savedConfig);
     const fabric = fabrics.find((f) => f.id === initial.fabricId)!;
     // Titre vide = le client n'a pas nommé sa création, le titre suit la proposition par défaut.
     creation = { id: saved.id, title: saved.title === defaultTitle(initial, fabric) ? "" : saved.title };
   } else {
-    // Proposition du questionnaire conseil : chaque valeur valide remplace le défaut, le reste est ignoré.
-    const proposal: Record<string, unknown> = {};
-    for (const key of CHOICES) {
-      if (configSchema.shape[key].safeParse(params[key]).success) proposal[key] = params[key];
-    }
-    if (params.lining && /^\d$/.test(params.lining)) proposal.lining = Number(params.lining);
-    if (isOnline(params.fabricId)) proposal.fabricId = params.fabricId;
-    initial = configSchema.safeParse({ ...initial, ...proposal }).data ?? initial;
+    // Composition partagée ou proposée : chaque valeur valide remplace le défaut, le reste est ignoré.
+    initial = available(parseShared(params, initial));
   }
 
   return (
@@ -169,7 +217,15 @@ export default async function AtelierPage({
       <AtelierHeader customer={customer} current="atelier" />
       <main className="flex min-h-0 flex-1 flex-col">
         <h1 className="sr-only">Atelier de création</h1>
-        <Configurator fabrics={fabrics} lapels={lapels} vests={vests} initial={initial} creation={creation} />
+        <Configurator
+          fabrics={fabrics}
+          shirtFabrics={shirtFabrics}
+          buttons={buttons}
+          lapels={lapels}
+          vests={vests}
+          initial={initial}
+          creation={creation}
+        />
       </main>
     </div>
   );

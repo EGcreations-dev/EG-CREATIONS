@@ -5,18 +5,19 @@ import { ActionButton } from "@/components/gestion/ActionButton";
 import { Card, PageHeader } from "@/components/gestion/ui";
 import { labelOf } from "@/components/gestion/util";
 import { requireAdmin } from "@/lib/auth0";
-import { FABRIC_COLORS, FABRIC_PATTERNS, fabricSwatchStyle } from "@/lib/constants";
+import { careLabel, FABRIC_COLORS, FABRIC_PATTERNS, FABRIC_USAGES, fabricSwatchStyle } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { euros } from "@/lib/format";
+import { supplierRef } from "@/lib/auth0";
 
 export const metadata: Metadata = { title: "Catalogue de tissus" };
 
-type Search = { livre?: string; gamme?: string; couleur?: string; motif?: string; etat?: string };
+type Search = { usage?: string; livre?: string; gamme?: string; couleur?: string; motif?: string; etat?: string };
 
 export default async function FabricsPage({ searchParams }: { searchParams: Promise<Search> }) {
   await requireAdmin();
   const q = await searchParams;
-  const filter = { livre: q.livre ?? "", gamme: q.gamme ?? "", couleur: q.couleur ?? "", motif: q.motif ?? "" };
+  const filter = { usage: q.usage && q.usage in FABRIC_USAGES ? q.usage : "", livre: q.livre ?? "", gamme: q.gamme ?? "", couleur: q.couleur ?? "", motif: q.motif ?? "" };
   const etat = q.etat === "en-ligne" || q.etat === "masques" ? q.etat : "";
 
   const [books, gammes, total, online, fabrics] = await Promise.all([
@@ -26,6 +27,7 @@ export default async function FabricsPage({ searchParams }: { searchParams: Prom
     db.fabric.count({ where: { online: true } }),
     db.fabric.findMany({
       where: {
+        usage: filter.usage || undefined,
         bookId: filter.livre === "hors-livre" ? null : filter.livre || undefined,
         gamme: filter.gamme || undefined,
         colorName: filter.couleur || undefined,
@@ -37,9 +39,10 @@ export default async function FabricsPage({ searchParams }: { searchParams: Prom
     }),
   ]);
   const hidden = fabrics.filter((f) => !f.online).length;
-  const filtered = Boolean(filter.livre || filter.gamme || filter.couleur || filter.motif || etat);
+  const filtered = Boolean(filter.usage || filter.livre || filter.gamme || filter.couleur || filter.motif || etat);
 
   const selects: { name: keyof Search; label: string; all: string; options: [string, string][] }[] = [
+    { name: "usage", label: "Usage", all: "Costume et chemise", options: Object.entries(FABRIC_USAGES) },
     { name: "livre", label: "Livre", all: "Tous les livres", options: [...books.map((b): [string, string] => [b.id, `${b.name}, ${b.gamme}`]), ["hors-livre", "Hors livre"]] },
     { name: "gamme", label: "Gamme", all: "Toutes les gammes", options: gammes.map((g) => [g.gamme, g.gamme]) },
     { name: "couleur", label: "Couleur", all: "Toutes les couleurs", options: FABRIC_COLORS.map((c) => [c, c]) },
@@ -60,7 +63,7 @@ export default async function FabricsPage({ searchParams }: { searchParams: Prom
           Un tissu en ligne apparaît dans l&apos;atelier de création du site. Les références fournisseur ne sont visibles
           qu&apos;ici : le site n&apos;affiche que le nom du tissu.
         </p>
-        <form method="get" className="grid gap-3 border-t border-rule pt-4 sm:grid-cols-3 xl:grid-cols-6">
+        <form method="get" className="grid gap-3 border-t border-rule pt-4 sm:grid-cols-3 xl:grid-cols-4">
           {selects.map((s) => (
             <label key={s.name} className="flex flex-col gap-1.5 text-[15px] font-medium">
               {s.label}
@@ -114,10 +117,11 @@ export default async function FabricsPage({ searchParams }: { searchParams: Prom
                 <div aria-hidden="true" className="h-[88px]" style={fabricSwatchStyle(f.color, f.pattern, f.image)} />
                 <div className="flex flex-1 flex-col gap-1 p-3">
                   <div className="font-medium">{f.name}</div>
-                  {f.reference ? <div className="text-sm font-medium text-navy">Réf. {f.reference}</div> : null}
+                  {f.reference ? <div className="text-sm font-medium text-navy">Réf. {supplierRef(f.reference)}</div> : null}
                   <div className="text-sm text-slate">
-                    {[f.book?.name, f.gamme, labelOf(FABRIC_PATTERNS, f.pattern).toLowerCase()].filter(Boolean).join(", ")}
+                    {[labelOf(FABRIC_USAGES, f.usage), f.book?.name, f.gamme, labelOf(FABRIC_PATTERNS, f.pattern).toLowerCase()].filter(Boolean).join(", ")}
                   </div>
+                  {f.care ? <div className="text-sm text-slate">Entretien : {careLabel(f.care).toLowerCase()}</div> : null}
                   <div className="text-sm text-slate">
                     {f.suitPriceCents != null ? `Costume dès ${euros(f.suitPriceCents)}` : "Prix non renseigné"}
                   </div>

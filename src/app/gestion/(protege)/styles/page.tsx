@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/auth0";
 import { STYLE_CATEGORIES, type StyleCategory } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { euros } from "@/lib/format";
+import { supplierRef } from "@/lib/auth0";
 
 export const metadata: Metadata = { title: "Revers et gilets" };
 
@@ -49,7 +50,7 @@ export default async function StylesPage() {
                   .filter((s) => s.category === category)
                   .map((s) => (
                     <tr key={s.id} className="border-b border-rule align-top last:border-0">
-                      <td className={`${TD} font-medium whitespace-nowrap text-navy`}>{s.reference}</td>
+                      <td className={`${TD} font-medium whitespace-nowrap text-navy`}>{supplierRef(s.reference)}</td>
                       <td className={TD}>
                         <div className="font-medium">{s.name}</div>
                         {s.description ? <div className="text-sm text-slate">{s.description}</div> : null}

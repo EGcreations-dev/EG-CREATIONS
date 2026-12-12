@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCustomer } from "@/lib/auth0";
 import { db } from "@/lib/db";
+import { notifyAtelierOfCreation } from "@/lib/messages";
 import { TITLE_MAX, configSchema, defaultTitle, summarize, type AtelierStyle } from "@/components/atelier/options";
 
 const MAX_CREATIONS = 50;
@@ -30,8 +31,12 @@ export async function saveCreation(input: unknown): Promise<SaveResult> {
   const { send } = parsed.data;
   const config = { ...parsed.data.config };
 
-  const fabric = await db.fabric.findFirst({ where: { id: config.fabricId, online: true } });
+  // Tissus et boutons désignés par leur identifiant public (slug) ; une création d'avant les slugs garde
+  // l'identifiant de la base, retrouvé aussi. On enregistre toujours le slug.
+  const byKey = (key: string) => ({ OR: [{ slug: key }, { id: key }] });
+  const fabric = await db.fabric.findFirst({ where: { ...byKey(config.fabricId), online: true, usage: "costume" } });
   if (!fabric) return { ok: false, error: "Ce tissu n'est plus disponible. Choisissez-en un autre." };
+  config.fabricId = fabric.slug ?? fabric.id;
 
   // Styles de la collection : seuls ceux qui sont en ligne sont retenus, les autres sont oubliés.
   const ids = [config.lapelStyle, config.vest].filter((id): id is string => Boolean(id));
@@ -42,10 +47,28 @@ export async function saveCreation(input: unknown): Promise<SaveResult> {
   };
   // Pantalon dépareillé : seulement dans un tissu en ligne, sinon il reprend celui de la veste.
   const trouserFabric =
-    config.trouserFabricId && config.trouserFabricId !== fabric.id
-      ? await db.fabric.findFirst({ where: { id: config.trouserFabricId, online: true }, select: { id: true, name: true } })
+    config.trouserFabricId && config.trouserFabricId !== config.fabricId
+      ? await db.fabric.findFirst({
+          where: { ...byKey(config.trouserFabricId), online: true, usage: "costume" },
+          select: { id: true, slug: true, name: true },
+        })
       : null;
-  config.trouserFabricId = trouserFabric?.id ?? null;
+  config.trouserFabricId = trouserFabric && trouserFabric.id !== fabric.id ? (trouserFabric.slug ?? trouserFabric.id) : null;
+  // Chemise et boutons du catalogue : seulement s'ils sont en ligne, sinon la teinte ou le bouton de base.
+  const [shirtFabric, button, shirtButton] = await Promise.all([
+    config.shirtFabric
+      ? db.fabric.findFirst({ where: { slug: config.shirtFabric, online: true, usage: "chemise" }, select: { slug: true, name: true } })
+      : null,
+    config.button
+      ? db.button.findFirst({ where: { slug: config.button, online: true, category: { not: "chemise" } }, select: { slug: true, name: true } })
+      : null,
+    config.shirtButton
+      ? db.button.findFirst({ where: { slug: config.shirtButton, online: true, category: "chemise" }, select: { slug: true, name: true } })
+      : null,
+  ]);
+  config.shirtFabric = shirtFabric?.slug ?? null;
+  config.button = button?.slug ?? null;
+  config.shirtButton = shirtButton?.slug ?? null;
   const lapel = style(config.lapelStyle, "revers");
   const vest = style(config.vest, "gilet");
   if (!lapel) delete config.lapelStyle;
@@ -56,7 +79,7 @@ export async function saveCreation(input: unknown): Promise<SaveResult> {
     email: customer.email,
     name: customer.name,
     title: parsed.data.title || defaultTitle(config, fabric),
-    summary: summarize(config, fabric, { lapel, vest, trouserFabric }),
+    summary: summarize(config, fabric, { lapel, vest, trouserFabric, shirtFabric, button, shirtButton }),
     config: JSON.stringify(config),
     // Une création renvoyée après modification doit repasser devant le tailleur.
     ...(send ? { sentAt: new Date(), handledAt: null } : {}),
@@ -75,6 +98,11 @@ export async function saveCreation(input: unknown): Promise<SaveResult> {
   }
 
   revalidatePath("/mon-espace");
-  if (send) redirect(`/?creation=${id}#rdv`);
+  if (send) {
+    // Sans Resend configuré, rien ne part et rien ne casse ; le client fictif de la démonstration ne prévient personne.
+    if (!customer.demo) await notifyAtelierOfCreation(data);
+    // L'ancre #rdv se perd dans une redirection de server action : le formulaire descend seul jusqu'à elle.
+    redirect(`/?creation=${id}#rdv`);
+  }
   return { ok: true, id: id! };
 }

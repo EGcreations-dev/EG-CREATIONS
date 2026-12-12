@@ -49,7 +49,11 @@ export default async function MonEspacePage() {
 
   const fabricIds = creations.map((c) => fabricIdOf(c.config)).filter((id) => id !== null);
   const fabrics = fabricIds.length
-    ? await db.fabric.findMany({ where: { id: { in: fabricIds } }, select: { id: true, name: true, color: true, pattern: true, image: true } })
+    ? // Le tissu est désigné par son identifiant public, ou par son identifiant interne dans les anciennes créations.
+      await db.fabric.findMany({
+        where: { OR: [{ slug: { in: fabricIds } }, { id: { in: fabricIds } }] },
+        select: { id: true, slug: true, name: true, color: true, pattern: true, image: true },
+      })
     : [];
 
   return (
@@ -101,7 +105,8 @@ export default async function MonEspacePage() {
         ) : (
           <ul className="flex flex-col gap-4">
             {creations.map((creation) => {
-              const fabric = fabrics.find((f) => f.id === fabricIdOf(creation.config));
+              const key = fabricIdOf(creation.config);
+              const fabric = fabrics.find((f) => f.slug === key) ?? fabrics.find((f) => f.id === key);
               return (
                 <li key={creation.id} className="flex gap-4 border border-line bg-ink p-4 lg:gap-6 lg:p-6">
                   <div

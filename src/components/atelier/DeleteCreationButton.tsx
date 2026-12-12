@@ -9,12 +9,15 @@ const action = "min-h-11 cursor-pointer py-2 underline underline-offset-4 disabl
 export function DeleteCreationButton({ id, title }: { id: string; title: string }) {
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Après « Annuler », le focus revient sur « Supprimer » au lieu de se perdre en haut de page.
+  const [cancelled, setCancelled] = useState(false);
   const [pending, startTransition] = useTransition();
 
   if (!confirming) {
     return (
       <button
         type="button"
+        autoFocus={cancelled}
         aria-label={`Supprimer la création ${title}`}
         onClick={() => setConfirming(true)}
         className={`${action} text-silver hover:text-white`}
@@ -50,7 +53,10 @@ export function DeleteCreationButton({ id, title }: { id: string; title: string 
       <button
         type="button"
         disabled={pending}
-        onClick={() => setConfirming(false)}
+        onClick={() => {
+          setConfirming(false);
+          setCancelled(true);
+        }}
         className={`${action} text-silver hover:text-white`}
       >
         Annuler

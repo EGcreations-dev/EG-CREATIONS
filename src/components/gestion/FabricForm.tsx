@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { saveFabric } from "@/app/gestion/_actions/tissus";
-import { FABRIC_COLORS, FABRIC_FAMILIES, FABRIC_PATTERNS } from "@/lib/constants";
+import { CARE_OPTIONS, FABRIC_COLORS, FABRIC_FAMILIES, FABRIC_PATTERNS, FABRIC_USAGES } from "@/lib/constants";
 import { FormMessage, SelectField, Submit, TextField } from "./fields";
 
 export type FabricValues = {
@@ -12,6 +12,8 @@ export type FabricValues = {
   colorName: string | null;
   pattern: string;
   family: string;
+  usage: string;
+  care: string;
   gamme: string;
   bookId: string | null;
   suitPriceCents: number | null;
@@ -26,6 +28,10 @@ const NOTES = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) }
 
 export function FabricForm({ fabric, books }: { fabric?: FabricValues; books: { value: string; label: string }[] }) {
   const [state, action, pending] = useActionState(saveFabric, {});
+  // Après une erreur, les cases reprennent ce qui avait été coché.
+  const care = state.values
+    ? Object.keys(CARE_OPTIONS).filter((c) => state.values?.[`care-${c}`] === "on")
+    : (fabric?.care.split(",") ?? []);
   return (
     <form action={action} className="flex flex-col gap-6" noValidate>
       <FormMessage state={state} />
@@ -54,6 +60,14 @@ export function FabricForm({ fabric, books }: { fabric?: FabricValues; books: { 
           required
           autoComplete="off"
           hint="Par exemple : Super 120, lin et laine"
+        />
+        <SelectField
+          label="Usage"
+          name="usage"
+          state={state}
+          initial={fabric?.usage ?? "costume"}
+          options={toOptions(FABRIC_USAGES)}
+          hint="Un tissu de chemise n'est pas proposé pour la veste et le pantalon"
         />
         <SelectField
           label="Livre"
@@ -102,6 +116,18 @@ export function FabricForm({ fabric, books }: { fabric?: FabricValues; books: { 
           options={toOptions(FABRIC_FAMILIES)}
         />
       </div>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="eyebrow mb-1 text-slate">Entretien</legend>
+        <div className="flex flex-wrap gap-x-6 gap-y-1">
+          {Object.entries(CARE_OPTIONS).map(([value, label]) => (
+            <label key={value} className="flex min-h-11 items-center gap-2.5">
+              <input type="checkbox" name={`care-${value}`} defaultChecked={care.includes(value)} className="size-5 accent-ink" />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-3">
         <legend className="eyebrow mb-1 text-slate">Notes de 1 à 5</legend>

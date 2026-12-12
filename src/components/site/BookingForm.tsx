@@ -66,6 +66,15 @@ export function BookingForm({ minDay, maxDay, defaultNeed = "costume", creation,
     setProfil(sessionStorage.getItem(PROFIL_KEY) ?? "");
   }, []);
 
+  // Une création envoyée depuis l'atelier arrive ici par une redirection de server action, qui perd
+  // l'ancre #rdv : on descend jusqu'au formulaire, après le défilement en haut de page du routeur.
+  const creationId = creation?.id;
+  useEffect(() => {
+    if (!creationId) return;
+    const timer = setTimeout(() => document.getElementById("rdv")?.scrollIntoView(), 50);
+    return () => clearTimeout(timer);
+  }, [creationId]);
+
   useEffect(() => {
     if (!day) return;
     let stale = false;

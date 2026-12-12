@@ -16,8 +16,9 @@ import {
   weekStart,
   when,
 } from "@/components/gestion/util";
-import { requireAdmin } from "@/lib/auth0";
+import { requireAdmin, supplierRef } from "@/lib/auth0";
 import { fabricSwatchStyle, NEEDS, ORDER_STEPS } from "@/lib/constants";
+import { creationSupplies, supplyLines } from "@/lib/creation-supplies";
 import { db } from "@/lib/db";
 import { hour, isoDay, longDate } from "@/lib/format";
 
@@ -67,6 +68,8 @@ export default async function DashboardPage() {
     ]);
 
   const atHome = appointments.filter((a) => a.place === "domicile").length;
+  // Références fournisseur des tissus et boutons choisis, pour passer commande sans rouvrir la création.
+  const supplies = await creationSupplies(creations.map((c) => c.config));
 
   // L'agenda réunit les rendez-vous et les essayages de commande prévus aujourd'hui.
   const agenda = [
@@ -228,13 +231,22 @@ export default async function DashboardPage() {
           <Empty>Aucune création à traiter. Celles que les clients envoient depuis l'atelier de création arrivent ici.</Empty>
         ) : (
           <ul>
-            {creations.map((c) => (
+            {creations.map((c, i) => (
               <li key={c.id} className="flex flex-wrap items-start justify-between gap-3 border-t border-rule py-3.5">
                 <div className="min-w-0 flex-[1_1_320px]">
                   <div className="font-medium">
                     {c.name}, {c.title}
                   </div>
                   <div className="text-[15px] text-body">{c.summary}</div>
+                  {supplyLines(supplies[i]).length > 0 ? (
+                    <ul className="mt-1 text-[15px]">
+                      {supplyLines(supplies[i]).map((line) => (
+                        <li key={line.label}>
+                          {line.label} : <strong className="text-navy">{supplierRef(line.reference) ?? "sans référence"}</strong>, {line.name}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                   <div className="mt-1 text-[15px] text-slate">
                     <a href={`mailto:${c.email}`} className="link">
                       {c.email}

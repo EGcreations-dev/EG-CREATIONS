@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/gestion/retouches", label: "Retouches" },
   { href: "/gestion/tissus", label: "Catalogue de tissus" },
   { href: "/gestion/styles", label: "Revers et gilets" },
+  { href: "/gestion/boutons", label: "Boutons" },
   { href: "/gestion/modeles", label: "Modèles" },
   { href: "/gestion/tarifs", label: "Tarifs" },
 ];

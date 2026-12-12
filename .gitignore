@@ -21,3 +21,15 @@ prisma/*.db-journal
 catalogue-tissus.csv
 catalogue-styles.csv
 Textures-tissus-EG-Creation.zip
+
+# Essais preview atelier (mis de côté)
+_aside/
+
+# Modèles 3D bruts téléchargés (sources des scripts, voir scripts/MODELES-3D.md)
+/*.glb
+
+
+# Complément du catalogue fournisseur (livres LT et SS, boutons) : références fournisseur, jamais dans le dépôt
+EG-Creation-Complement-catalogue.zip
+catalogue-tissus-complement.csv
+catalogue-boutons.csv

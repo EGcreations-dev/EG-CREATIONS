@@ -2,12 +2,22 @@
 
 import { useId } from "react";
 import { patternKind } from "@/lib/constants";
-import { BUTTONS, LININGS, SHIRTS, SKINS, TIES, hasSatin, type AtelierFabric, type AtelierStyle, type Config } from "./options";
+import { BUTTONS, LININGS, SHIRTS, SHOES, SKINS, TIES, hasSatin, type AtelierFabric, type AtelierStyle, type Config } from "./options";
 
-const BODY = "86,338 214,338 208,582 160,582 150,410 140,582 92,582";
 const SLEEVE_L = "88,142 60,162 50,336 78,340";
 const SLEEVE_R = "212,142 240,162 250,336 222,340";
 const JACKET = "M86 142 L120 126 L150 246 L180 126 L214 142 L226 344 L74 344 Z";
+/** Pantalon : hanches → genoux → ourlets, entrejambe naturel. */
+const LEG_L =
+  "M86 338 C84 360 72 390 70 430 C68 480 78 520 84 582 L138 582 C136 540 142 480 148 420 L150 410 L150 338Z";
+const LEG_R =
+  "M214 338 C216 360 228 390 230 430 C232 480 222 520 216 582 L162 582 C164 540 158 480 152 420 L150 410 L150 338Z";
+const SHOE_L =
+  "M84 582 Q78 592 82 600 L138 601 Q146 596 140 586 Q124 578 100 580Z";
+const SHOE_R =
+  "M216 582 Q222 592 218 600 L162 601 Q154 596 160 586 Q176 578 200 580Z";
+const SOLE_L = "M80 598 L136 600 Q140 604 132 605 L78 603Z";
+const SOLE_R = "M220 598 L164 600 Q160 604 168 605 L222 603Z";
 
 const LAPEL_POINTS: Record<Config["lapel"], [string, string]> = {
   crante: ["120,126 150,246 126,206 104,170 114,156 106,148", "180,126 150,246 174,206 196,170 186,156 194,148"],
@@ -67,6 +77,7 @@ export function Figure({
   fabric,
   lapel: lapelStyle,
   vest,
+  shirtFabric,
   className,
   style,
 }: {
@@ -75,6 +86,8 @@ export function Figure({
   /** Revers et gilet de la collection ; sans eux, le dessin suit `config.lapel` et reste en deux pièces. */
   lapel?: AtelierStyle | null;
   vest?: AtelierStyle | null;
+  /** Tissu de chemise de la collection : sa teinte remplace la couleur de base. */
+  shirtFabric?: AtelierFabric | null;
   className?: string;
   style?: React.CSSProperties;
 }) {
@@ -89,7 +102,7 @@ export function Figure({
   const skin = SKINS[config.skin].color;
   const lining = LININGS[config.lining].color;
   const tie = TIES[config.tie].color;
-  const shirt = SHIRTS[config.shirt].color;
+  const shirt = shirtFabric?.color ?? SHIRTS[config.shirt].color;
   const scale = [0.9, 1, 1.1][config.build] * (config.sex === "femme" ? 0.92 : 1);
   const cloth = { fill: clothFill, stroke: "#000", strokeOpacity: 0.25 };
   const lapel = {
@@ -127,11 +140,17 @@ export function Figure({
         )}
         {/* Volume : les flancs s'assombrissent, le milieu prend la lumière. */}
         <linearGradient id={`${uid}-volume`} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#000" stopOpacity="0.38" />
-          <stop offset="0.3" stopColor="#000" stopOpacity="0" />
-          <stop offset="0.45" stopColor="#fff" stopOpacity="0.07" />
-          <stop offset="0.7" stopColor="#000" stopOpacity="0.04" />
-          <stop offset="1" stopColor="#000" stopOpacity="0.42" />
+          <stop offset="0" stopColor="#000" stopOpacity="0.42" />
+          <stop offset="0.22" stopColor="#000" stopOpacity="0.12" />
+          <stop offset="0.42" stopColor="#fff" stopOpacity="0.1" />
+          <stop offset="0.62" stopColor="#fff" stopOpacity="0.04" />
+          <stop offset="0.8" stopColor="#000" stopOpacity="0.1" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.46" />
+        </linearGradient>
+        <linearGradient id={`${uid}-shoe`} x2="0" y2="1">
+          <stop stopColor="#3a342e" />
+          <stop offset="0.45" stopColor={SHOES[config.shoes].color} />
+          <stop offset="1" stopColor="#090807" />
         </linearGradient>
         <linearGradient id={`${uid}-face`} x1="0" x2="1" y1="0" y2="0">
           <stop offset="0.45" stopColor="#000" stopOpacity="0" />
@@ -151,7 +170,7 @@ export function Figure({
       </defs>
 
       {/* Ombre au sol */}
-      <ellipse cx="150" cy="600" rx="104" ry="11" fill="#000" opacity="0.45" />
+      <ellipse cx="150" cy="608" rx="112" ry="12" fill="#000" opacity="0.38" />
 
       {/* Tête : cheveux longs derrière les épaules pour la silhouette féminine */}
       {config.sex === "femme" && <path d="M115 74 Q112 28 150 28 Q188 28 185 74 L192 152 L108 152 Z" fill="#2A1D15" />}
@@ -168,12 +187,17 @@ export function Figure({
       )}
 
       <g style={{ transform: `scaleX(${scale})`, transformOrigin: "150px 300px" }}>
-        {/* Pantalon, avec son pli et le creux entre les jambes */}
-        <polygon points={BODY} style={cloth} />
-        <polygon points={BODY} fill={patternFill} />
-        <polygon points={BODY} fill={`url(#${uid}-volume)`} />
-        <path d="M117 346 L115 580 M183 346 L185 580" stroke="#000" strokeOpacity="0.22" strokeWidth="1" fill="none" />
-        <polygon points="86,338 214,338 213,356 87,356" fill="#000" opacity="0.16" />
+        {/* Pantalon : volume, pli, ombre sous la veste */}
+        <path d={LEG_L} style={cloth} />
+        <path d={LEG_R} style={cloth} />
+        <path d={LEG_L} fill={patternFill} />
+        <path d={LEG_R} fill={patternFill} />
+        <path d={LEG_L} fill={`url(#${uid}-volume)`} />
+        <path d={LEG_R} fill={`url(#${uid}-volume)`} />
+        <path d="M116 350 Q114 460 118 578 M184 350 Q186 460 182 578" stroke="#fff" strokeOpacity="0.12" strokeWidth="1.4" fill="none" />
+        <path d="M117.6 350 Q115.6 460 119.6 578 M182.4 350 Q184.4 460 180.4 578" stroke="#000" strokeOpacity="0.2" strokeWidth="1" fill="none" />
+        <ellipse cx="150" cy="352" rx="66" ry="14" fill="#000" opacity="0.18" />
+        <path d="M88 575 Q115 566 138 575 M212 575 Q185 566 162 575" stroke="#000" strokeOpacity="0.2" strokeWidth="2" fill="none" />
 
         {/* Chemise, col et cravate */}
         <polygon points="118,128 182,128 168,250 132,250" fill={shirt} />
@@ -229,10 +253,13 @@ export function Figure({
 
       <ellipse cx="63" cy="352" rx="9.5" ry="12" fill={skin} />
       <ellipse cx="237" cy="352" rx="9.5" ry="12" fill={skin} />
-      {/* Souliers */}
-      <path d="M86 584 Q84 598 96 600 L140 600 Q146 592 138 584 Z" fill="#0B0A09" />
-      <path d="M214 584 Q216 598 204 600 L160 600 Q154 592 162 584 Z" fill="#0B0A09" />
-      <path d="M92 590 Q110 586 132 590 M208 590 Q190 586 168 590" stroke="#fff" strokeOpacity="0.18" strokeWidth="1.2" fill="none" />
+      {/* Souliers : semelle + empeigne + reflet */}
+      <path d={SOLE_L} fill="#090807" />
+      <path d={SOLE_R} fill="#090807" />
+      <path d={SHOE_L} fill={`url(#${uid}-shoe)`} />
+      <path d={SHOE_R} fill={`url(#${uid}-shoe)`} />
+      <path d="M96 588 Q116 582 132 589 M204 588 Q184 582 168 589" stroke="#fff" strokeOpacity="0.2" strokeWidth="1.3" fill="none" />
+      <path d="M100 594 L124 595 M200 594 L176 595" stroke="#fff" strokeOpacity="0.12" strokeWidth="1" strokeLinecap="round" />
     </svg>
   );
 }

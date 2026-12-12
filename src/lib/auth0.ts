@@ -14,6 +14,14 @@ export const auth0 = isAuthConfigured ? new Auth0Client() : null;
 /** Sans Auth0, l'outil de gestion ne s'ouvre que si DEMO_MODE=true (données fictives). */
 export const isDemoMode = !isAuthConfigured && process.env.DEMO_MODE === "true";
 
+/**
+ * Référence fournisseur telle qu'affichée dans la gestion. En mode démonstration, la gestion est
+ * ouverte sans connexion : les références n'y apparaissent jamais, ni dans le HTML ni dans les props.
+ */
+export function supplierRef<T extends string | null | undefined>(ref: T): T | string {
+  return isDemoMode && ref ? "masquée (démo)" : ref;
+}
+
 /** `verified` : l'adresse e-mail a été vérifiée par Auth0. Sans cela, on ne montre aucune donnée de l'atelier. */
 export type Customer = { sub: string; name: string; email: string; verified: boolean; demo: boolean };
 

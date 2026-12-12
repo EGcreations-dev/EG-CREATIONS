@@ -11,14 +11,28 @@ export function OrderForm({
   fabrics,
   lapels,
   vests,
+  shirtFabrics = [],
+  buttons = [],
   defaults = {},
 }: {
   clients: Option[];
   fabrics: Option[];
   lapels: Option[];
   vests: Option[];
+  shirtFabrics?: Option[];
+  buttons?: Option[];
   /** Valeurs de départ, par exemple reprises d'une création envoyée par le client. */
-  defaults?: { clientId?: string; piece?: string; fabricId?: string; lapelStyleId?: string; vestStyleId?: string; details?: string };
+  defaults?: {
+    clientId?: string;
+    piece?: string;
+    fabricId?: string;
+    lapelStyleId?: string;
+    vestStyleId?: string;
+    shirtFabricId?: string;
+    buttonId?: string;
+    shirtButtonId?: string;
+    details?: string;
+  };
 }) {
   const [state, action, pending] = useActionState(createOrder, {});
   return (
@@ -68,6 +82,34 @@ export function OrderForm({
             initial={defaults.vestStyleId}
             options={[{ value: "", label: "Sans gilet" }, ...vests]}
           />
+        )}
+        {shirtFabrics.length > 0 && (
+          <SelectField
+            label="Tissu de la chemise (facultatif)"
+            name="shirtFabricId"
+            state={state}
+            initial={defaults.shirtFabricId}
+            options={[{ value: "", label: "Sans chemise" }, ...shirtFabrics]}
+            className="sm:col-span-2"
+          />
+        )}
+        {buttons.length > 0 && (
+          <>
+            <SelectField
+              label="Boutons du costume (facultatif)"
+              name="buttonId"
+              state={state}
+              initial={defaults.buttonId}
+              options={[{ value: "", label: "Non précisés" }, ...buttons]}
+            />
+            <SelectField
+              label="Boutons de la chemise (facultatif)"
+              name="shirtButtonId"
+              state={state}
+              initial={defaults.shirtButtonId}
+              options={[{ value: "", label: "Non précisés" }, ...buttons]}
+            />
+          </>
         )}
         <TextArea
           label="Détails (facultatif)"

@@ -59,8 +59,15 @@ model Order {
   client          Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
   piece           String
   fabricId        String?
-  fabric          Fabric?   @relation(fields: [fabricId], references: [id], onDelete: SetNull)
+  fabric          Fabric?   @relation("suitFabric", fields: [fabricId], references: [id], onDelete: SetNull)
   fabricLabel     String
+  // Chemise et boutons repris d'une création du site (facultatifs)
+  shirtFabricId   String?
+  shirtFabric     Fabric?   @relation("shirtFabric", fields: [shirtFabricId], references: [id], onDelete: SetNull)
+  buttonId        String?
+  button          Button?   @relation("suitButton", fields: [buttonId], references: [id], onDelete: SetNull)
+  shirtButtonId   String?
+  shirtButton     Button?   @relation("shirtButton", fields: [shirtButtonId], references: [id], onDelete: SetNull)
   lapelStyleId    String?
   lapelStyle      Style?    @relation("lapel", fields: [lapelStyleId], references: [id], onDelete: SetNull)
   vestStyleId     String?
@@ -114,6 +121,8 @@ model Book {
   id        String   @id @default(cuid())
   name      String   @unique
   gamme     String
+  // FABRIC_USAGES : liasse de costume ou de chemise
+  usage     String   @default("costume")
   sortOrder Int      @default(0)
   fabrics   Fabric[]
 }
@@ -133,6 +142,10 @@ model Fabric {
   pattern        String // FABRIC_PATTERNS
   family         String // FABRIC_FAMILIES
   gamme          String
+  // FABRIC_USAGES : tissu de costume ou de chemise
+  usage          String  @default("costume")
+  // CARE_OPTIONS séparées par des virgules : "anti-froissage,non-repassage"
+  care           String  @default("")
   bookId         String?
   book           Book?   @relation(fields: [bookId], references: [id], onDelete: SetNull)
   // Prix de départ du costume dans ce tissu, s'il est affiché
@@ -143,7 +156,32 @@ model Fabric {
   // Un tissu ajouté reste masqué tant que le tailleur ne le met pas en ligne.
   online         Boolean @default(false)
   sortOrder      Int     @default(0)
-  orders         Order[]
+  orders         Order[] @relation("suitFabric")
+  shirtOrders    Order[] @relation("shirtFabric")
+}
+
+// Boutons de la collection du fournisseur : costume et manteau, chemise, corne véritable.
+model Button {
+  id              String   @id @default(cuid())
+  // Référence fournisseur ("NJS125"), même règle que pour les tissus : outil de gestion seulement.
+  reference       String   @unique
+  name            String
+  // Identifiant public, tiré du nom ; nomme aussi le fichier de l'image.
+  slug            String   @unique
+  category        String // BUTTON_CATEGORIES
+  colorName       String? // FABRIC_COLORS
+  color           String // hexadécimal
+  // Image livrée par l'import (chemin sous /images/boutons/) ; remplacée par la photo envoyée depuis la gestion
+  image           String?
+  photo           Bytes?
+  photoType       String?
+  supplementCents Int?
+  // Un bouton importé reste masqué tant que le tailleur ne le met pas en ligne.
+  online          Boolean  @default(false)
+  sortOrder       Int      @default(0)
+  updatedAt       DateTime @default(now()) @updatedAt
+  suitOrders      Order[]  @relation("suitButton")
+  shirtOrders     Order[]  @relation("shirtButton")
 }
 
 // Styles de la collection du fournisseur : revers, gilets…
