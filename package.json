@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "modele:inspecter": "node scripts/inspecter-modele.mjs",
-    "modele:optimiser": "gltf-transform optimize --compress meshopt --texture-compress webp --texture-size 2048 --simplify false --join false --palette false --prune-attributes false",
+    "modele:optimiser": "gltf-transform optimize --compress meshopt --texture-compress webp --texture-size 1024 --simplify false --join false --palette false --prune-attributes false",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
