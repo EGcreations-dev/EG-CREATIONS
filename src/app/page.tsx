@@ -5,6 +5,7 @@ import { Footer } from "@/components/site/Footer";
 import { ModelsGrid } from "@/components/site/ModelsGrid";
 import { BookingForm } from "@/components/site/BookingForm";
 import { Reveal } from "@/components/site/Reveal";
+import { HomeAtelier } from "@/components/site/HomeAtelier";
 import { HomeFabrics } from "@/components/site/HomeFabrics";
 import styles from "@/components/site/Home.module.css";
 import { db } from "@/lib/db";
@@ -158,11 +159,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a href="#rdv" className={`${styles.action} ${styles.gold}`}>Prendre rendez-vous</a>
-                <a href="#creations" className={`${styles.action} ${styles.outline}`}>Découvrir nos créations <span aria-hidden="true">↓</span></a>
+                <Link href="/atelier" className={`${styles.action} ${styles.outline}`}>Créer mon costume en 3D <span aria-hidden="true">→</span></Link>
               </div>
             </div>
           </div>
         </section>
+
+        {/* L'atelier de création en ligne, mis en avant dès l'ouverture */}
+        <HomeAtelier count={fabricCount} />
 
         {/* La maison */}
         <section aria-labelledby="maison" className="border-b border-gold/40 bg-mist">

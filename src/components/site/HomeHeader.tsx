@@ -11,7 +11,7 @@ const links = [
   ["#modeles", "Modèles"],
   ["/mariage", "Mariage"],
   ["/retouches", "Retouches"],
-  ["/atelier", "Atelier"],
+  ["/atelier", "Créer en 3D"],
   ["#tarifs", "Tarifs"],
   ["#contact", "Contact"],
 ] as const;
@@ -21,6 +21,7 @@ export function HomeHeader() {
   const items = links.map(([href, label]) => (
     <li key={href}>
       <Link href={href} aria-current={href === "#accueil" ? "page" : undefined}
+        className={href === "/atelier" ? "text-[#e3c08a]" : undefined}
         onClick={() => { if (menu.current) menu.current.open = false; }}>
         {label}
       </Link>

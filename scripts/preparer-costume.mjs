@@ -5,7 +5,7 @@
 //   - bleuté (drap et doublure du gilet) -> gilet ; le reste -> veste.
 // Chaque panneau = triangles reliés entre eux dans le maillage.
 // Les boutons, très détaillés, sont fortement simplifiés.
-// Usage : node scripts/preparer-costume.mjs entree.glb sortie.glb [--boutons=matA,matB] [--garder=matC] [--gilet=matD] [--revers=70,71] [--unite=0.001] [--sans-gilet] [--detail]
+// Usage : node scripts/preparer-costume.mjs entree.glb sortie.glb [--boutons=matA,matB] [--garder=matC] [--gilet=matD] [--revers=70,71] [--unite=0.001] [--sans-gilet] [--sans-cravate] [--souliers] [--petits-boutons] [--detail]
 // Puis : npm run modele:optimiser -- sortie.glb public/models/costume-droit.glb
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -23,6 +23,10 @@ const list = (name) => (flags.find((f) => f.startsWith(`--${name}=`))?.split("="
 const BOUTONS = new Set(list("boutons"));
 const GARDER = new Set(list("garder"));
 const GILET = !flags.includes("--sans-gilet");
+const CRAVATE = !flags.includes("--sans-cravate");
+// Modèle d'un seul tenant (avatar) : souliers et boutons sont des panneaux de l'atlas, à reconnaître aussi.
+const SOULIERS = flags.includes("--souliers");
+const PETITS_BOUTONS = flags.includes("--petits-boutons");
 const DU_GILET = new Set(list("gilet")); // petites pièces du gilet (boutons...) : cachées avec lui
 const REVERS = new Set(list("revers").map(Number)); // panneaux du parement (revers), numéros donnés par --detail
 const UNITE = Number(list("unite")[0] ?? 0.001); // taille d'une unité du modèle en mètres (Style3D : millimètres)
@@ -109,11 +113,14 @@ for (const node of root.listNodes()) {
 const span = maxY - minY;
 const ankle = minY + 0.25 * span; // le pantalon descend jusqu'ici, pas la veste
 const partOf = (p) => {
+  // Souliers : tout en bas, sous l'ourlet. Boutons : petites pièces sombres et compactes (moins de 2 % de la hauteur).
+  if (SOULIERS && p.min[1] < minY + 0.017 * span && p.max[1] < minY + 0.085 * span) return "souliers";
   if (!p.n) return "veste";
   const r = p.r / p.n, b = p.b / p.n, l = p.l / p.n;
   const sd = Math.sqrt(Math.max(0, p.l2 / p.n - l * l));
   if (l > 140) return "chemise";
-  if (sd > 18 && p.max[1] - p.min[1] < 0.35 * span) return "cravate";
+  if (PETITS_BOUTONS && p.tris <= 120 && Math.max(...p.max.map((v, i) => v - p.min[i])) < 0.02 * span) return "boutons";
+  if (CRAVATE && sd > 18 && p.max[1] - p.min[1] < 0.35 * span) return "cravate";
   if (p.min[1] < ankle) return "pantalon";
   if (GILET && b - r > 7) return "gilet";
   return "veste";
@@ -125,7 +132,7 @@ for (const p of panels) {
 }
 console.log("Triangles par vêtement :", counts);
 if (flags.includes("--detail")) {
-  const f = (v) => v.map(Math.round).join(",");
+  const f = (v) => v.map((x) => (UNITE === 1 ? x.toFixed(3) : Math.round(x))).join(",");
   for (const p of [...panels].sort((a, b) => b.tris - a.tris)) {
     if (p.tris < 50) continue;
     const c = (k) => Math.round(p[k] / Math.max(1, p.n));

@@ -18,18 +18,18 @@ export default function ConfidentialitePage() {
           <li>Questionnaire conseil : vos réponses, seulement si vous les joignez à une demande de rendez-vous.</li>
           <li>Compte client : adresse e-mail et nom, pour garder vos créations de l'atelier de création.</li>
           <li>Fiche client à l'atelier : coordonnées, mensurations, commandes et retouches.</li>
-          <li>Paiement d'un acompte : il est traité par Stripe. Nous n'avons jamais accès à votre numéro de carte.</li>
         </ul>
         <h2>Pourquoi, et pendant combien de temps</h2>
         <p>
           Ces données servent à organiser vos rendez-vous, confectionner vos vêtements et tenir notre comptabilité. Les
-          mensurations sont conservées pour faciliter vos commandes suivantes, pendant{" "}
-          <mark>durée à confirmer, par exemple 3 ans après la dernière commande</mark>. Les factures sont conservées 10
+          mensurations sont conservées pour faciliter vos commandes suivantes, pendant
+          3 ans après votre dernière commande. Les factures sont conservées 10
           ans, comme la loi l'impose.
         </p>
         <h2>Nos prestataires</h2>
         <p>
-          Hébergement : <mark>à compléter</mark>. Connexion aux comptes : Auth0. Paiement : Stripe. Ils agissent sur
+          Hébergement du site : Vercel. Base de données : Neon. Connexion aux comptes : Auth0. Envoi des e-mails :
+          Resend. Ils agissent sur
           nos instructions et dans le respect du RGPD.
         </p>
         <h2>Vos droits</h2>

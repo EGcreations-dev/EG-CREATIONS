@@ -33,3 +33,6 @@ _aside/
 EG-Creation-Complement-catalogue.zip
 catalogue-tissus-complement.csv
 catalogue-boutons.csv
+# Modèles 3D sources (Sketchfab) et fichiers intermédiaires des scripts
+/*.glb
+/tmp/

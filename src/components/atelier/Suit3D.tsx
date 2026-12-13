@@ -7,7 +7,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { patternKind } from "@/lib/constants";
 import { BUTTONS, LININGS, SHIRTS, SHOES, TIES, hasSatin, type AtelierButton, type AtelierFabric, type AtelierStyle, type Config } from "./options";
-import { MODELS_3D, type Model3D, type Part } from "./models3d";
+import { siblingModels, type Model3D, type Part } from "./models3d";
 
 /** Reconnaissance des pièces au nom du maillage ou du matériau (français ou anglais). L'ordre compte. */
 const PART_PATTERNS: [Part, RegExp][] = [
@@ -182,7 +182,8 @@ function wool(map: THREE.Texture, color: string, from?: THREE.Material) {
     normalScale: src?.normalScale ?? new THREE.Vector2(1, 1),
     aoMap: src?.aoMap ?? null,
     roughness: 0.88,
-    sheen: 0.7,
+    // Lustre léger : plus fort, il délavait en gris clair les pans vus de biais (jambes, devant de veste).
+    sheen: 0.25,
     sheenRoughness: 0.55,
     sheenColor: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.35),
     side: THREE.DoubleSide,
@@ -289,8 +290,8 @@ function legShaper(root: THREE.Object3D, trousers: THREE.Mesh[]) {
 /** Largeur par défaut (cm) d'un revers de forme de base, sans style de la collection. */
 const LAPEL_DEFAULT_CM: Record<string, number> = { crante: 8.9, pointe: 9.5, chale: 7 };
 
-/** Forme demandée aux revers du modèle : facteur de largeur, pointe (0 à 1). */
-type LapelShape = { width: number; peak: number };
+/** Forme demandée aux revers du modèle : facteur de largeur, pointe (0 à 1), col châle (sans cran, arrondi). */
+type LapelShape = { width: number; peak: number; chale?: boolean };
 
 /**
  * Prépare la déformation des revers : chaque revers (pièce d'un seul tenant, à gauche ou à droite ; le col
@@ -429,15 +430,81 @@ function lapelShaper(root: THREE.Object3D, lapels: THREE.Mesh[], buttons: THREE.
     return t * t * (3 - 2 * t);
   };
 
-  function shape({ width, peak }: LapelShape) {
+  // Col châle : contour exact de chaque revers (pas de 2 mm, intersection des triangles avec l'horizontale),
+  // puis bord cible arrondi qui passe au-dessus du cran. Le revers n'est qu'élargi jusqu'à ce bord : pas de
+  // drap dessous, l'affiner laisserait un vide. Le cran se referme, la pointe s'arrondit.
+  const FINE = 0.002 * metre;
+  const shawl = new Map<number, { ymin: number; inn: Float32Array; out: Float32Array; target: Float32Array }>();
+  for (const [side, p] of sides) {
+    const count = Math.ceil((p.ymax - p.ymin) / FINE) + 1;
+    const out = new Float32Array(count).fill(-Infinity);
+    const inn = new Float32Array(count).fill(Infinity);
+    for (const it of items) {
+      const index = it.geometry.getIndex();
+      if (!index) continue;
+      const mine = new Uint8Array(it.pts.length / 3);
+      for (const c of it.comps) if (c.side === side) for (const i of c.verts) mine[i] = 1;
+      for (let t = 0; t < index.count; t += 3) {
+        const tri = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
+        if (!mine[tri[0]] || !mine[tri[1]] || !mine[tri[2]]) continue;
+        const xs = tri.map((k) => side * it.pts[k * 3]);
+        const ys = tri.map((k) => it.pts[k * 3 + 1]);
+        const s0 = Math.max(0, Math.ceil((Math.min(...ys) - p.ymin) / FINE));
+        const s1 = Math.min(count - 1, Math.floor((Math.max(...ys) - p.ymin) / FINE));
+        for (let s = s0; s <= s1; s++) {
+          const y = p.ymin + s * FINE;
+          for (let e = 0; e < 3; e++) {
+            const [ya, yb, xa, xb] = [ys[e], ys[(e + 1) % 3], xs[e], xs[(e + 1) % 3]];
+            if ((y < ya && y < yb) || (y > ya && y > yb) || ya === yb) continue;
+            const x = xa + ((xb - xa) * (y - ya)) / (yb - ya);
+            if (x > out[s]) out[s] = x;
+            if (x < inn[s]) inn[s] = x;
+          }
+        }
+      }
+    }
+    for (let s = 1; s < count; s++) if (out[s] === -Infinity) (out[s] = out[s - 1]), (inn[s] = inn[s - 1]);
+    for (let s = count - 2; s >= 0; s--) if (out[s] === -Infinity) (out[s] = out[s + 1]), (inn[s] = inn[s + 1]);
+    // Enveloppe convexe du bord, de la cassure au haut du revers : comble le cran par une droite.
+    const sb = Math.max(0, Math.min(count - 1, Math.round((p.yBreak - p.ymin) / FINE)));
+    const hull: number[] = [];
+    const cross = (o: number, a: number, b: number) => (a - o) * (out[b] - out[o]) - (out[a] - out[o]) * (b - o);
+    for (let s = sb; s < count; s++) {
+      while (hull.length >= 2 && cross(hull[hull.length - 2], hull[hull.length - 1], s) >= 0) hull.pop();
+      hull.push(s);
+    }
+    const env = Float32Array.from(out);
+    for (let h = 0; h + 1 < hull.length; h++) {
+      const [a, b] = [hull[h], hull[h + 1]];
+      for (let s = a; s <= b; s++) env[s] = out[a] + ((out[b] - out[a]) * (s - a)) / (b - a);
+    }
+    // Arrondi : enveloppe dilatée par une parabole de 6 cm de rayon (toujours au-dessus du bord d'origine).
+    const R = 0.06 * metre;
+    const reach = Math.ceil(R / FINE);
+    const target = Float32Array.from(out);
+    for (let s = sb; s < count; s++) {
+      let best = env[s];
+      for (let q = Math.max(sb, s - reach); q <= Math.min(count - 1, s + reach); q++) {
+        const dy = (s - q) * FINE;
+        best = Math.max(best, env[q] - (dy * dy) / (2 * R));
+      }
+      // Tout en haut, le revers rejoint le col (dans le drap de la veste) : il retrouve son bord d'origine.
+      const y = p.ymin + s * FINE;
+      target[s] = out[s] + (Math.max(best, out[s]) - out[s]) * (1 - smooth(p.ymax - 0.015 * metre, p.ymax, y));
+    }
+    shawl.set(side, { ymin: p.ymin, inn, out, target });
+  }
+
+  function shape({ width, peak, chale }: LapelShape) {
     for (const it of items) {
       if (it.mesh.geometry !== it.geometry) it.mesh.geometry = it.geometry;
       const arr = it.pos.array as Float32Array;
       arr.set(it.original);
-      if (width !== 1 || peak) {
+      if (width !== 1 || peak || chale) {
         for (const c of it.comps) {
           const p = sides.get(c.side);
-          if (!p) continue;
+          const sh = shawl.get(c.side);
+          if (!p || !sh) continue;
           const last = p.inner.length - 1;
           for (const i of c.verts) {
             v.fromArray(it.pts, i * 3);
@@ -458,6 +525,19 @@ function lapelShaper(root: THREE.Object3D, lapels: THREE.Mesh[], buttons: THREE.
             const push = dist > 0 ? dist * (width - 1) * w : 0;
             let na = a + push / Math.max(roll.dy, 0.5);
             let y = v.y;
+            if (chale) {
+              // Chaque point garde sa place relative entre le bord intérieur et le bord extérieur ; le bord
+              // extérieur passe sur la courbe arrondie, élargie selon la largeur choisie.
+              const ff = Math.min(sh.out.length - 1, Math.max(0, (v.y - sh.ymin) / FINE));
+              const f0 = Math.floor(ff);
+              const f1 = Math.min(sh.out.length - 1, f0 + 1);
+              const lerp = (arr: Float32Array) => arr[f0] + (arr[f1] - arr[f0]) * (ff - f0);
+              const [edgeIn, edgeOut, goal] = [lerp(sh.inn), lerp(sh.out), lerp(sh.target)];
+              const wanted = edgeIn + (goal - edgeIn) * width;
+              const rel = Math.min(1, Math.max(0, (a - edgeIn) / Math.max(edgeOut - edgeIn, 1e-6)));
+              // Écart au carré : le bord intérieur (ligne de cassure) ne bouge pas, sinon la chemise apparaît.
+              na = a + rel * rel * Math.max(0, wanted - edgeOut) * w;
+            }
             // Pointe : le coin du cran remonte un peu et s'écarte vers l'épaule.
             if (peak) {
               const near = Math.exp(-(((v.y - p.yTip) / (0.035 * metre)) ** 2));
@@ -573,6 +653,68 @@ function VestButtons({ root, targets, shape, color, deps }: { root: THREE.Object
       {spots.map((s, i) => (
         <mesh key={i} geometry={geometry} position={s.position} quaternion={new THREE.Quaternion().setFromUnitVectors(up, s.normal)} castShadow>
           <meshPhysicalMaterial color={color} roughness={0.25} clearcoat={1} clearcoatRoughness={0.2} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Boutons de chemise, posés sur le drap : patte de boutonnage au milieu du devant, tous les 8,5 cm sous le col
+ * (ceux que couvrent la cravate ou la veste restent cachés derrière). Col boutonné : un petit bouton à chaque
+ * pointe du col, de part et d'autre du nœud.
+ */
+function ShirtButtons({ root, targets, covers, knot, buttonDown, color, deps }: { root: THREE.Object3D; targets: THREE.Mesh[]; covers: THREE.Mesh[]; knot: THREE.Vector3 | null; buttonDown: boolean; color: string; deps: unknown[] }) {
+  const spots = useMemo(() => {
+    if (!targets.length) return [];
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    for (const t of targets) box.expandByObject(t);
+    const ray = new THREE.Raycaster();
+    const front = new THREE.Vector3(0, 0, -1);
+    const zMid = (box.min.z + box.max.z) / 2;
+    const hitAt = (x: number, y: number) => {
+      ray.set(new THREE.Vector3(x, y, box.max.z + 1), front);
+      return ray.intersectObjects(targets, false).find((h) => h.point.z > zMid);
+    };
+    const place = (hit: THREE.Intersection | undefined, size: number) => {
+      if (!hit?.face) return null;
+      const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      if (normal.z < 0) normal.negate();
+      return { position: hit.point.clone().addScaledVector(normal, 0.0015), normal, size };
+    };
+    const out: { position: THREE.Vector3; normal: THREE.Vector3; size: number }[] = [];
+    // Haut du devant : sous le nœud quand il y en a un, sinon le premier point de drap sous l'encolure.
+    let top = knot ? knot.y - 0.03 : box.max.y;
+    if (!knot) while (top > box.min.y && !hitAt(0, top)) top -= 0.005;
+    // La cravate frôle la chemise : un bouton derrière elle la traverserait, il n'est pas posé.
+    const covered = (y: number) => {
+      if (!covers.length) return false;
+      ray.set(new THREE.Vector3(0, y, box.max.z + 1), front);
+      return ray.intersectObjects(covers, false).length > 0;
+    };
+    for (let y = top; y > box.min.y + 0.06; y -= 0.085) {
+      if (covered(y)) continue;
+      const spot = place(hitAt(0, y), 1);
+      if (spot) out.push(spot);
+    }
+    if (buttonDown && knot) {
+      for (const side of [-1, 1]) {
+        const spot = place(hitAt(knot.x + side * 0.042, knot.y - 0.052), 0.7);
+        if (spot) out.push(spot);
+      }
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [root, targets, covers, knot, buttonDown, ...deps]);
+  const geometry = useMemo(() => new THREE.CylinderGeometry(0.0052, 0.0052, 0.0018, 20).rotateX(Math.PI / 2), []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  const up = new THREE.Vector3(0, 0, 1);
+  return (
+    <>
+      {spots.map((s, i) => (
+        <mesh key={i} geometry={geometry} position={s.position} scale={s.size} quaternion={new THREE.Quaternion().setFromUnitVectors(up, s.normal)}>
+          <meshPhysicalMaterial color={color} roughness={0.3} clearcoat={0.8} clearcoatRoughness={0.25} sheen={0.4} />
         </mesh>
       ))}
     </>
@@ -702,15 +844,25 @@ function BowTie({ position, color }: { position: THREE.Vector3; color: string })
   );
 }
 
-function Suit({ model, config, fabric, trouserFabric, hasVest, lapel, vest: vestStyle, shirtFabric, button }: SuitProps) {
+function Suit({ model, config, fabric, trouserFabric, hasVest, lapel, lapelMinCm, vest: vestStyle, shirtFabric, button, shirtButton, hideJacket = false }: SuitProps) {
   const { scene } = useGLTF(model.file);
   const gl = useThree((s) => s.gl);
   const aniso = gl.capabilities.getMaxAnisotropy();
 
-  // Une fois ce costume affiché, les autres coupes se chargent en fond : changer de coupe sera immédiat.
+  // Une fois ce costume affiché, les autres coupes de la même silhouette se chargent en fond, quand le
+  // navigateur est libre : changer de coupe sera immédiat. Rien d'avance en mode économie de données ou sur un
+  // réseau lent ; l'autre silhouette ne se charge que si on la choisit.
   useEffect(() => {
-    for (const other of Object.values(MODELS_3D)) if (other.file !== model.file) useGLTF.preload(other.file);
-  }, [model.file]);
+    const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (net?.saveData || /(^|-)2g|3g/.test(net?.effectiveType ?? "")) return;
+    const run = () => siblingModels(model).forEach((m) => useGLTF.preload(m.file));
+    if ("requestIdleCallback" in window) {
+      const id = requestIdleCallback(run, { timeout: 8000 });
+      return () => cancelIdleCallback(id);
+    }
+    const id = setTimeout(run, 3000);
+    return () => clearTimeout(id);
+  }, [model]);
 
   // Copie propre au composant, mise à l'échelle (1,80 m), pieds au sol, centrée.
   const { root, meshes } = useMemo(() => {
@@ -774,16 +926,27 @@ function Suit({ model, config, fabric, trouserFabric, hasVest, lapel, vest: vest
   useEffect(() => {
     const native = model.lapel ?? "crante";
     // Le modèle n'a pas de drap sous ses revers : on peut les élargir, pas les affiner (un vide apparaîtrait).
-    const width = lapels.baseCm > 0 ? Math.min(1.7, Math.max(1, lapelCm / lapels.baseCm)) : 1;
-    lapels.shape({ width, peak: lapelShape === "pointe" && native !== "pointe" ? 1 : 0 });
+    // Un revers modélisé plus large que l'option la plus étroite de la coupe (veste croisée) représente
+    // cette option ; les autres l'élargissent d'autant de centimètres. Sinon toutes se ressembleraient.
+    const ref = Math.min(lapels.baseCm, lapelMinCm ?? lapels.baseCm);
+    // Sur un revers déjà large, l'élargissement est modéré : au-delà, sa pointe dépassait de l'épaule.
+    const gain = ref < lapels.baseCm ? 0.5 : 1;
+    const width = lapels.baseCm > 0 ? Math.min(1.7, Math.max(1, 1 + (gain * (lapelCm - ref)) / lapels.baseCm)) : 1;
+    lapels.shape({ width, peak: lapelShape === "pointe" && native !== "pointe" ? 1 : 0, chale: lapelShape === "chale" });
     // L'envers (doublure peinte) suit la même forme.
     for (const m of meshes) if (m.lapel && m.inner) m.inner.geometry = m.mesh.geometry;
-  }, [lapels, lapelShape, lapelCm, model.lapel, meshes]);
+  }, [lapels, lapelShape, lapelCm, lapelMinCm, model.lapel, meshes]);
 
   // Gilet : boutons posés selon le modèle choisi (fermeture droite ou croisée, nombre de boutons).
   const vestCloth = useMemo(() => meshes.filter((m) => m.part === "gilet").map((m) => m.mesh), [meshes]);
   const vestShape = hasVest ? (vestStyle?.shape ?? "") : "";
   const buttonColor = button?.color ?? BUTTONS[config.btn].color ?? fabric.color;
+
+  // Drap de la chemise : support de ses boutons.
+  const shirtCloth = useMemo(() => meshes.filter((m) => m.part === "chemise").map((m) => m.mesh), [meshes]);
+  const shirtButtonColor = shirtButton?.color ?? "#f3efe6";
+  const tieCloth = useMemo(() => meshes.filter((m) => m.part === "cravate").map((m) => m.mesh), [meshes]);
+  const NONE = useMemo<THREE.Mesh[]>(() => [], []);
 
   // Drap de la veste (sans les revers) : support des poches plaquées du blazer.
   const jacketTargets = useMemo(() => meshes.filter((m) => m.part === "veste" && !m.lapel).map((m) => m.mesh), [meshes]);
@@ -850,6 +1013,8 @@ function Suit({ model, config, fabric, trouserFabric, hasVest, lapel, vest: vest
           mat = wool(trouserTex, (trouserFabric ?? fabric).color, original);
           break;
         case "gilet":
+          // Boutonnières et fils du gilet d'origine (pièce NKNK) : ils suivent ses boutons, remplacés par ceux du gilet choisi.
+          if (vestShape && /nknk|button|bouton/i.test(`${mesh.name} ${original?.name ?? ""}`)) visible = false;
           mat = wool(jacketTex, fabric.color, original);
           break;
         case "doublure":
@@ -884,7 +1049,10 @@ function Suit({ model, config, fabric, trouserFabric, hasVest, lapel, vest: vest
           // Pièce non reconnue : on garde le matériau d'origine du modèle.
           break;
       }
+      // Aperçu du gilet seul : la veste, sa doublure et ses boutons s'effacent.
+      if (hideJacket && (part === "veste" || part === "doublure" || (part === "boutons" && !vest))) visible = false;
       mesh.visible = visible;
+      if (inner) inner.visible = visible;
       if (mat) {
         made.push(mat);
         mesh.material = mat;
@@ -894,23 +1062,26 @@ function Suit({ model, config, fabric, trouserFabric, hasVest, lapel, vest: vest
       made.forEach((m) => m.dispose());
       shirtMap?.dispose();
     };
-  }, [meshes, model, channel, config, fabric, trouserFabric, hasVest, vestShape, jacketTex, trouserTex, shirtFabric, shirtTex, buttonColor]);
+  }, [meshes, model, channel, config, fabric, trouserFabric, hasVest, vestShape, jacketTex, trouserTex, shirtFabric, shirtTex, buttonColor, hideJacket]);
 
   return (
     <>
       <primitive object={root} />
       {vestShape && <VestButtons root={root} targets={vestCloth} shape={vestShape} color={buttonColor} deps={[width]} />}
-      <Pochette root={root} targets={jacketTargets} color={LININGS[config.lining].color} deps={[width]} />
-      {config.cut === "blazer" && <PatchPockets root={root} targets={jacketTargets} map={jacketTex} color={fabric.color} width={width} />}
+      {!hideJacket && <Pochette root={root} targets={jacketTargets} color={LININGS[config.lining].color} deps={[width]} />}
+      {!hideJacket && config.cut === "blazer" && <PatchPockets root={root} targets={jacketTargets} map={jacketTex} color={fabric.color} width={width} />}
+      <ShirtButtons root={root} targets={shirtCloth} covers={config.neck === "cravate" ? tieCloth : NONE} knot={knot} buttonDown={config.collar === "boutonne"} color={shirtButtonColor} deps={[width]} />
       {knot && config.neck === "noeud" && <BowTie position={knot} color={TIES[config.tie].color} />}
     </>
   );
 }
 
-type Focus = "ensemble" | "haut" | "bas";
+type Focus = "ensemble" | "haut" | "revers" | "bas";
 const FOCUS: Record<Focus, { y: number; dist: number }> = {
   ensemble: { y: 0.95, dist: 4.1 },
   haut: { y: 1.45, dist: 1.9 },
+  // Plus près sur les revers : leur forme et leur largeur se lisent mieux.
+  revers: { y: 1.5, dist: 1.35 },
   bas: { y: 0.55, dist: 2.8 },
 };
 
@@ -948,12 +1119,16 @@ type SuitProps = {
   hasVest: boolean;
   /** Revers choisi dans la collection (forme et largeur), ou null : forme de base de la création. */
   lapel?: Pick<AtelierStyle, "shape" | "widthCm"> | null;
+  /** Largeur du revers le plus étroit proposé pour cette coupe, en cm. */
+  lapelMinCm?: number;
   /** Gilet choisi (« croise-u-6 » : fermeture, encolure, boutons), ou null. */
   vest?: Pick<AtelierStyle, "shape"> | null;
   /** Tissu de chemise et boutons choisis dans la collection. */
   shirtFabric?: AtelierFabric | null;
   button?: AtelierButton | null;
   shirtButton?: AtelierButton | null;
+  /** Montre le gilet seul, sans la veste (aperçu uniquement). */
+  hideJacket?: boolean;
 };
 
 class Fallback extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {

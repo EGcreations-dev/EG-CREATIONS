@@ -159,6 +159,19 @@ function pick<T>(list: readonly T[]): T {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+/** Aperçu avec ou sans la veste. */
+function JacketToggle({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+      {[true, false].map((value) => (
+        <button key={String(value)} type="button" aria-pressed={on === value} onClick={() => onChange(value)} className={`${opt(on === value)} min-h-9 px-3 text-sm`}>
+          {value ? "Avec la veste" : "Sans la veste"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Pastille ronde d'un bouton de la collection : photo détourée, sinon sa teinte. */
 function ButtonDot({ b, active, onClick }: { b: AtelierButton; active: boolean; onClick: () => void }) {
   return (
@@ -211,6 +224,9 @@ export function Configurator({
   const [pattern, setPattern] = useState("");
   const [gamme, setGamme] = useState("");
   const [easyCare, setEasyCare] = useState(false);
+  // Aperçu seulement, sans effet sur la création : la veste s'ôte pour bien voir le gilet (sur demande)
+  // ou le pantalon (d'office : taille, pinces et tombé ne se voient que veste ouverte).
+  const [jacketOn, setJacketOn] = useState({ gilet: true, pantalon: false });
   const [buttonFamily, setButtonFamily] = useState<string>(JACKET_BUTTON_CATEGORIES[0]);
   const [title, setTitle] = useState(creation?.title ?? "");
   const [creationId, setCreationId] = useState(creation?.id ?? null);
@@ -275,8 +291,8 @@ export function Configurator({
   const tabs = TABS.filter(([id]) => id !== "gilet" || vests.length > 0);
   // Les onglets du haut du corps rapprochent la vue sur le buste.
   const closeUp = tab === "revers" || tab === "gilet" || tab === "chemise";
-  // Les modèles 3D sont masculins : la silhouette femme garde l'aperçu dessiné.
-  const model3d = config.sex === "homme" ? model3dFor(config.cut) : null;
+  // Modèle 3D selon la silhouette et la coupe ; sans modèle, l'aperçu dessiné.
+  const model3d = model3dFor(config.cut, config.sex);
   // La 3D ne sait pas tout montrer (forme et largeur du revers, modèle de gilet, col, pinces) :
   // sur ces onglets, le croquis du détail s'affiche en médaillon et suit chaque choix.
   const inset = Boolean(model3d) && (["revers", "gilet", "chemise", "pantalon", "details"] as Tab[]).includes(tab);
@@ -468,11 +484,13 @@ export function Configurator({
               trouserFabric={trouserFabric}
               hasVest={Boolean(vest)}
               lapel={lapel}
+              lapelMinCm={Math.min(...lapels.filter((s) => isCompatible(s, config.cut) && s.widthCm).map((s) => s.widthCm!))}
               vest={vest}
               shirtFabric={shirtFabric}
               button={button}
               shirtButton={shirtButton}
-              focus={closeUp ? "haut" : tab === "pantalon" ? "bas" : "ensemble"}
+              hideJacket={(tab === "gilet" && Boolean(vest) && !jacketOn.gilet) || (tab === "pantalon" && !jacketOn.pantalon)}
+              focus={tab === "revers" ? "revers" : closeUp ? "haut" : "ensemble"}
               zoom={ZOOMS[zoom]}
               label={`Costume en 3D : veste ${CUTS[config.cut].label.toLowerCase()} en ${fabric.name}, pantalon en ${(trouserFabric ?? fabric).name}, chemise ${(shirtFabric?.name ?? SHIRTS[config.shirt].label).toLowerCase()}`}
               className="h-full w-full"
@@ -481,6 +499,26 @@ export function Configurator({
           ) : (
             drawn
           )}
+          {/* Passage direct d'une silhouette à l'autre, sans ouvrir l'onglet Silhouette. */}
+          <div
+            role="group"
+            aria-label="Silhouette du costume"
+            className="absolute bottom-8 left-3 z-2 flex border border-rule bg-paper/90 lg:bottom-3 lg:left-6"
+          >
+            {SEX_IDS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={config.sex === id}
+                onClick={() => set({ sex: id })}
+                className={`min-h-10 cursor-pointer px-3.5 text-sm transition-colors ${
+                  config.sex === id ? "bg-ink text-white" : "text-slate hover:text-ink"
+                }`}
+              >
+                {SEXES[id]}
+              </button>
+            ))}
+          </div>
           {inset && (
             <figure className="pointer-events-none absolute top-2 left-3 z-2 flex aspect-[5/7] h-[58%] max-h-80 flex-col overflow-hidden rounded-sm border border-rule bg-[#f7f3ec]/95 shadow-sm lg:left-6">
               <figcaption className="eyebrow px-2 pt-1.5 text-[10px] text-slate">Le détail</figcaption>
@@ -819,6 +857,7 @@ export function Configurator({
                 <p className={groupLabel}>
                   Avec un gilet, le costume devient un trois-pièces. Il est taillé dans le même tissu que la veste.
                 </p>
+                {vest && model3d && <JacketToggle on={jacketOn.gilet} label="Aperçu du gilet" onChange={(on) => setJacketOn((j) => ({ ...j, gilet: on }))} />}
                 {vests.some((s) => isCompatible(s, config.cut)) ? (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <button type="button" aria-pressed={!vest} onClick={() => set({ vest: null })} className={card(!vest)}>
@@ -849,6 +888,7 @@ export function Configurator({
             {tab === "pantalon" && (
               <>
                 <h2 className="text-3xl">Le pantalon</h2>
+                {model3d && <JacketToggle on={jacketOn.pantalon} label="Aperçu du pantalon" onChange={(on) => setJacketOn((j) => ({ ...j, pantalon: on }))} />}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {TROUSER_IDS.map((id) => (
                     <button key={id} type="button" aria-pressed={config.trouser === id} onClick={() => set({ trouser: id })} className={card(config.trouser === id)}>

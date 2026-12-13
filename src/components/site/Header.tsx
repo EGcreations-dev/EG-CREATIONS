@@ -5,7 +5,8 @@ import { Logo } from "./Logo";
 const NAV = [
   { href: "/#sur-mesure", label: "Sur-mesure" },
   { href: "/#modeles", label: "Modèles" },
-  { href: "/conseil", label: "Trouver mon costume", featured: true },
+  { href: "/atelier", label: "Créer en 3D", featured: true },
+  { href: "/conseil", label: "Trouver mon costume" },
   { href: "/mariage", label: "Mariage" },
   { href: "/retouches", label: "Retouches" },
 ];

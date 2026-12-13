@@ -4,25 +4,29 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Mentions légales" };
 
-// Les passages surlignés (<mark>) attendent les informations de l'entreprise.
+// Les passages surlignés (<mark>) attendent les identifiants de l'entreprise, que seul le client peut fournir.
 export default function MentionsLegalesPage() {
   return (
     <PageShell eyebrow="Informations légales" title="Mentions légales">
       <Prose>
         <h2>Éditeur du site</h2>
         <p>
-          {site.name}, <mark>forme juridique et nom de l'exploitant à compléter</mark>
+          {site.name}, entreprise de tailleur sur mesure exploitée par <mark>nom de l'exploitant et forme juridique</mark>
           <br />
           {site.street}, {site.postalCode} {site.city}
           <br />
-          SIRET : <mark>à compléter</mark>. Numéro de TVA : <mark>à compléter</mark>
+          SIRET : <mark>à compléter</mark>. Numéro de TVA intracommunautaire : <mark>à compléter</mark>
           <br />
           Téléphone : {site.phone}. E-mail : {site.email}
           <br />
-          Directeur de la publication : <mark>à compléter</mark>
+          Directeur de la publication : l'exploitant de {site.name}
         </p>
         <h2>Hébergement</h2>
-        <p><mark>Nom, adresse et téléphone de l'hébergeur à compléter.</mark></p>
+        <p>
+          Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis. Contact : vercel.com/contact.
+          <br />
+          Base de données : Neon Inc., San Francisco, États-Unis (neon.tech).
+        </p>
         <h2>Propriété intellectuelle</h2>
         <p>
           Les textes, photographies et créations présentés sur ce site appartiennent à {site.name} ou à leurs auteurs.

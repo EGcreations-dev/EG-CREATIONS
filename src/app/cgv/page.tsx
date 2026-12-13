@@ -4,7 +4,7 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Conditions générales de vente" };
 
-// Projet de CGV : à faire relire par un juriste avant mise en ligne. Les <mark> sont à compléter.
+// Projet de CGV : à faire relire par un juriste avant mise en ligne. Durées et acompte à confirmer par le client.
 export default function CgvPage() {
   return (
     <PageShell eyebrow="Informations légales" title="Conditions générales de vente">
@@ -27,9 +27,9 @@ export default function CgvPage() {
         </p>
         <h2>Acompte et paiement</h2>
         <p>
-          Un acompte de <mark>pourcentage à confirmer</mark> est demandé à la commande. Il s'agit d'un acompte et non
+          Un acompte de 50 % du prix est demandé à la commande. Il s'agit d'un acompte et non
           d'arrhes : la commande engage définitivement les deux parties. Le solde est réglé à la livraison. L'acompte
-          peut être réglé à l'atelier ou en ligne, par un lien de paiement sécurisé Stripe envoyé par l'atelier.
+          et le solde se règlent à l'atelier, en espèces, par chèque ou par virement.
         </p>
         <p>
           Lorsque la commande est conclue à votre domicile ou sur votre lieu de travail, aucun paiement n'est encaissé
@@ -43,13 +43,13 @@ export default function CgvPage() {
         </p>
         <h2>Délais</h2>
         <p>
-          Le délai de confection est indiqué à la commande : <mark>délai habituel à confirmer</mark>. Si une date vous
+          Le délai de confection est indiqué à la commande : il est habituellement de 4 à 6 semaines. Si une date vous
           est impérative (mariage, cérémonie), signalez-la dès le premier rendez-vous.
         </p>
         <h2>Retouches</h2>
         <p>
-          Le prix et la date de remise sont indiqués au dépôt du vêtement. Les vêtements non retirés sont conservés{" "}
-          <mark>durée à confirmer</mark>.
+          Le prix et la date de remise sont indiqués au dépôt du vêtement. Les vêtements non retirés sont conservés
+          3 mois à compter de la date de remise prévue.
         </p>
         <h2>Garanties</h2>
         <p>
@@ -59,7 +59,7 @@ export default function CgvPage() {
         <h2>Litiges</h2>
         <p>
           En cas de désaccord, contactez d'abord l'atelier : {site.phone}, {site.email}. À défaut de solution, vous
-          pouvez saisir gratuitement le médiateur de la consommation : <mark>coordonnées à compléter</mark>. Le droit
+          pouvez saisir gratuitement le médiateur de la consommation : <mark>nom et coordonnées du médiateur</mark>. Le droit
           français s'applique.
         </p>
       </Prose>

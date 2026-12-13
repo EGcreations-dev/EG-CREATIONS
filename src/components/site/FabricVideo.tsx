@@ -3,7 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Vidéo muette qui démarre seule et tourne en boucle ; le bouton permet de la mettre en pause. */
-export function FabricVideo() {
+export function FabricVideo({
+  src = "/videos/tissus-deperlants.mp4",
+  poster = "/videos/tissus-deperlants.jpg",
+  label = "De l'eau versée sur plusieurs tissus de costume : elle perle et glisse sans les mouiller",
+  aspect = "aspect-[3/4]",
+  background = "bg-panel",
+}: { src?: string; poster?: string; label?: string; aspect?: string; background?: string } = {}) {
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
 
@@ -32,13 +38,13 @@ export function FabricVideo() {
         loop
         playsInline
         preload="auto"
-        poster="/videos/tissus-deperlants.jpg"
-        aria-label="De l'eau versée sur plusieurs tissus de costume : elle perle et glisse sans les mouiller"
+        poster={poster}
+        aria-label={label}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        className="relative aspect-[3/4] w-full bg-panel object-cover shadow-[0_30px_80px_rgba(0,0,0,0.55)]"
+        className={`relative ${aspect} w-full ${background} object-cover shadow-[0_30px_80px_rgba(0,0,0,0.55)]`}
       >
-        <source src="/videos/tissus-deperlants.mp4" type="video/mp4" />
+        <source src={src} type="video/mp4" />
       </video>
       <button
         type="button"

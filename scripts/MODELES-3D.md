@@ -9,6 +9,7 @@ modèles Sketchfab sous licence CC BY 4.0. Les auteurs sont crédités sous le c
 | [Man Black Business Suit](https://sketchfab.com/3d-models/man-black-business-suit-7a669a06fb954d459985ccaa98672177) | Style3D CG | costume droit : veste, gilet, chemise, cravate, pantalon |
 | [Double-Breasted Formal Blazer](https://sketchfab.com/3d-models/double-breasted-formal-blazer-9e19a3739042402ca7c27b7384923c22) | SathwikBannu | veste croisée |
 | [Black Suit](https://sketchfab.com/3d-models/black-suit-aa409a429ecf4766b1c0e8c83fc15771) | sxnneh | souliers |
+| [Suit female](https://sketchfab.com/3d-models/suit-female-74e08d438bb441d8a449d2b992860309) | Azeem ali | tailleur pantalon femme (veste droite, chemise, pantalon, escarpins) |
 
 Les fichiers sources ne sont pas dans le dépôt : les télécharger sur Sketchfab (« Download 3D Model », GLB).
 
@@ -39,6 +40,29 @@ npm run modele:optimiser -- tmp/croise-chausse.glb public/models/costume-croise.
 `npm run modele:inspecter -- fichier.glb` liste les pièces, matériaux et positions d'un modèle.
 `node scripts/preparer-costume.mjs ... --detail` affiche le classement de chaque panneau.
 
+## Modèle femme
+
+Le modèle d'origine est un avatar animé en pose en T, vêtement d'un seul tenant. On ne garde que le vêtement,
+bras baissés, puis on le découpe comme le costume homme (souliers et boutons sont ici des panneaux de l'atlas) :
+
+```sh
+node scripts/poser-modele.mjs "$SRC/suit_female.glb" tmp/femme-posee.glb --garder=outfit --bras=74
+node scripts/preparer-costume.mjs tmp/femme-posee.glb tmp/femme-decoupe.glb \
+  --unite=1 --sans-gilet --sans-cravate --souliers --petits-boutons --revers=89,81
+npm run modele:optimiser -- tmp/femme-decoupe.glb public/models/costume-femme.glb
+
+# Coupe croisée : bras un peu moins baissés (ceux de la veste croisée sont plus écartés), veste ramenée à la
+# carrure de la silhouette (0,64 en largeur ; sinon une boîte de 80 cm), plus profonde pour couvrir la poitrine,
+# manches de chemise retirées (elles ressortaient des manches de la veste)
+node scripts/poser-modele.mjs "$SRC/suit_female.glb" tmp/femme-posee-66.glb --garder=outfit --bras=64
+node scripts/preparer-costume.mjs tmp/femme-posee-66.glb tmp/femme-decoupe-66.glb \
+  --unite=1 --sans-gilet --sans-cravate --souliers --petits-boutons --revers=89,81
+node scripts/assembler-veste.mjs tmp/femme-decoupe-66.glb "$SRC/double-breasted_formal_blazer.glb" tmp/femme-croise.glb \
+  "--noms=Black_Cloth.002:veste,Top_BlackPart.002:veste revers,Top_part_02.002:veste revers,blinn1.001:veste,Inside_01.002:doublure,Buttons.001:boutons" \
+  --ampleur=0.64,1,1.34 --sans-manches-chemise=0.17
+npm run modele:optimiser -- tmp/femme-croise.glb public/models/costume-femme-croise.glb
+```
+
 ## Ce que font les scripts
 
 - **preparer-costume.mjs** : le costume Style3D range toutes ses pièces dans une seule texture. Le script
@@ -48,5 +72,6 @@ npm run modele:optimiser -- tmp/croise-chausse.glb public/models/costume-croise.
   (numéros affichés par `--detail`) : ils passent en satin pour le smoking.
 - **assembler-veste.mjs** : retire la veste droite et pose l'autre veste à sa place, à la même taille.
 - **ajouter-souliers.mjs** : pose les souliers sous l'ourlet du pantalon.
+- **poser-modele.mjs** : fige un avatar animé bras baissés et ne garde que le vêtement (maillage statique).
 - **uv-tissu.mjs** : ajoute à chaque vêtement des coordonnées de tissu en mètres (TEXCOORD_1). La photo du
   tissu se répète ainsi au même pas sur toutes les pièces et tous les modèles (`repeat` = photos par mètre).
