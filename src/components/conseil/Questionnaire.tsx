@@ -4,19 +4,83 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fabricSwatchStyle } from "@/lib/constants";
-import { BUTTONS, CUTS, LAPELS, LININGS, NECKS, QUESTION_COUNT, THEMES, recommend, type Answers, type FabricLite } from "@/lib/conseil";
+import { PROPOSAL_LABELS, QUESTION_COUNT, recommend, themesFor, type Answers, type FabricLite } from "@/lib/conseil";
+import { href, type Lang } from "@/lib/i18n";
 import { PROFIL_KEY } from "@/components/site/BookingForm";
 
-const GAUGES = [
-  ["formal", "Formalité"],
-  ["light", "Légèreté"],
-  ["bold", "Audace"],
-] as const;
+const COPY = {
+  fr: {
+    gauges: { formal: "Formalité", light: "Légèreté", bold: "Audace" },
+    proposal: "Votre proposition",
+    lapel: (l: string) => `revers ${l}`,
+    proposalIntro:
+      "Voici un point de départ construit à partir de vos réponses. Eric l'affine avec vous au rendez-vous, tissus en main, et prend vos mesures en 17 points.",
+    fabrics: "Trois tissus pour vous",
+    noFabrics: "Le catalogue de tissus est en cours de mise à jour.",
+    firstChoice: "Notre premier choix",
+    alternative: (i: number) => `Alternative ${i}`,
+    range: (g: string) => `Gamme ${g}`,
+    finishes: "Les finitions",
+    buttons: "Boutons",
+    lining: "Doublure",
+    neck: "Au col",
+    profile: "Profil du costume",
+    why: "Pourquoi cette proposition",
+    attached: "Vos réponses sont jointes à votre demande de rendez-vous : Eric les aura sous les yeux pour préparer vos tissus.",
+    book: "Prendre rendez-vous",
+    seeInAtelier: "Voir ce costume dans l'atelier",
+    edit: "Modifier mes réponses",
+    account: "L'atelier de création demande un compte gratuit, pour garder vos créations.",
+    themesLabel: "Thèmes du questionnaire",
+    answeredOf: (count: number, total: number) => `${count} réponses sur ${total}`,
+    duration: "Environ 3 minutes. Vos réponses restent sur cet appareil jusqu'à votre demande de rendez-vous.",
+    questionOf: (n: number, total: number) => `Question ${n} sur ${total}`,
+    progress: "Avancement du questionnaire",
+    previous: "Précédente",
+    next: "Suivante",
+    seeProposal: "Voir ma proposition",
+  },
+  en: {
+    gauges: { formal: "Formality", light: "Lightness", bold: "Boldness" },
+    proposal: "Our suggestion",
+    lapel: (l: string) => `${l} lapels`,
+    proposalIntro:
+      "Here is a starting point drawn from your answers. Eric refines it with you at your appointment, cloth in hand, and takes your measurements at 17 points.",
+    fabrics: "Three cloths for you",
+    noFabrics: "The cloth collection is being updated.",
+    firstChoice: "Our first choice",
+    alternative: (i: number) => `Alternative ${i}`,
+    range: (g: string) => `Range ${g}`,
+    finishes: "The finishing touches",
+    buttons: "Buttons",
+    lining: "Lining",
+    neck: "At the collar",
+    profile: "Suit profile",
+    why: "Why this suggestion",
+    attached: "Your answers are attached to your appointment request: Eric will have them to hand when preparing your cloths.",
+    book: "Book an appointment",
+    seeInAtelier: "See this suit in the design studio",
+    edit: "Change my answers",
+    account: "The design studio asks for a free account, so your designs are kept.",
+    themesLabel: "Questionnaire themes",
+    answeredOf: (count: number, total: number) => `${count} of ${total} answered`,
+    duration: "About 3 minutes. Your answers stay on this device until you request an appointment.",
+    questionOf: (n: number, total: number) => `Question ${n} of ${total}`,
+    progress: "Questionnaire progress",
+    previous: "Previous",
+    next: "Next",
+    seeProposal: "See my suggestion",
+  },
+} satisfies Record<Lang, unknown>;
 
-/** Les 20 questions à la suite, avec leur thème et leur rang dans le thème. */
-const QUESTIONS = THEMES.flatMap((theme, themeIndex) =>
-  theme.questions.map((question, number) => ({ theme, themeIndex, question, number })),
-);
+const GAUGES = ["formal", "light", "bold"] as const;
+
+/** Les 20 questions à la suite, avec leur thème et leur rang dans le thème, dans chaque langue. */
+const questionsFor = (lang: Lang) =>
+  themesFor(lang).flatMap((theme, themeIndex) =>
+    theme.questions.map((question, number) => ({ theme, themeIndex, question, number })),
+  );
+const QUESTIONS = { fr: questionsFor("fr"), en: questionsFor("en") };
 
 const THEME_IMAGES: Record<string, string> = {
   occasion: "/ambiance/11-noeud-papillon-ivoire.webp",
@@ -26,16 +90,21 @@ const THEME_IMAGES: Record<string, string> = {
   finitions: "/ambiance/18-boutons-en-corne.webp",
 };
 
-export function Questionnaire({ fabrics }: { fabrics: FabricLite[] }) {
+export function Questionnaire({ fabrics, lang }: { fabrics: FabricLite[]; lang: Lang }) {
+  const t = COPY[lang];
+  const labels = PROPOSAL_LABELS[lang];
+  const THEMES = themesFor(lang);
+  const questions = QUESTIONS[lang];
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>({});
   const top = useRef<HTMLDivElement>(null);
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pointer = useRef(false);
-  const done = step >= QUESTIONS.length;
-  const proposal = useMemo(() => (done ? recommend(answers, fabrics) : null), [done, answers, fabrics]);
+  const done = step >= questions.length;
+  const proposal = useMemo(() => (done ? recommend(answers, fabrics, lang) : null), [done, answers, fabrics, lang]);
 
-  // Le compte rendu est déposé pour le formulaire de rendez-vous, qui le joint à la demande.
+  // Le compte rendu est déposé pour le formulaire de rendez-vous, qui le joint à la demande. Il reste
+  // en français quelle que soit la langue de la page : c'est le tailleur qui le lit.
   useEffect(() => {
     if (proposal) sessionStorage.setItem(PROFIL_KEY, proposal.note);
   }, [proposal]);
@@ -52,28 +121,25 @@ export function Questionnaire({ fabrics }: { fabrics: FabricLite[] }) {
     return (
       <div ref={top} tabIndex={-1} className="flex flex-col gap-14 outline-none">
         <div className="flex max-w-[720px] flex-col gap-4">
-          <p className="eyebrow text-gold">Votre proposition</p>
+          <p className="eyebrow text-gold">{t.proposal}</p>
           <h1 className="text-4xl leading-[1.08] sm:text-6xl">
-            {CUTS[proposal.cut]}, <em>revers {LAPELS[proposal.lapel]}</em>
+            {labels.cuts[proposal.cut]}, <em>{t.lapel(labels.lapels[proposal.lapel])}</em>
           </h1>
-          <p className="text-lg leading-relaxed text-silver">
-            Voici un point de départ construit à partir de vos réponses. Eric l'affine avec vous au rendez-vous, tissus
-            en main, et prend vos mesures en 17 points.
-          </p>
+          <p className="text-lg leading-relaxed text-silver">{t.proposalIntro}</p>
         </div>
 
         <div className="grid gap-12 lg:grid-cols-[1.2fr_0.8fr]">
           <section aria-labelledby="tissus" className="flex flex-col gap-6">
-            <h2 id="tissus" className="text-3xl">Trois tissus pour vous</h2>
-            {proposal.fabrics.length === 0 && <p className="text-silver">Le catalogue de tissus est en cours de mise à jour.</p>}
+            <h2 id="tissus" className="text-3xl">{t.fabrics}</h2>
+            {proposal.fabrics.length === 0 && <p className="text-silver">{t.noFabrics}</p>}
             <ol className="flex flex-col">
               {proposal.fabrics.map((f, i) => (
                 <li key={f.id} className="flex items-center gap-5 border-t border-line py-5">
                   <span aria-hidden="true" className="size-20 shrink-0 border border-line" style={fabricSwatchStyle(f.color, f.pattern, f.image)} />
                   <div className="flex flex-col gap-1">
-                    <p className="eyebrow text-gold">{i === 0 ? "Notre premier choix" : `Alternative ${i}`}</p>
+                    <p className="eyebrow text-gold">{i === 0 ? t.firstChoice : t.alternative(i)}</p>
                     <p className="font-serif text-2xl">{f.name}</p>
-                    <p className="text-[15px] text-silver">Gamme {f.gamme}</p>
+                    <p className="text-[15px] text-silver">{t.range(f.gamme)}</p>
                   </div>
                 </li>
               ))}
@@ -82,12 +148,12 @@ export function Questionnaire({ fabrics }: { fabrics: FabricLite[] }) {
 
           <div className="flex flex-col gap-10">
             <section aria-labelledby="finitions" className="flex flex-col gap-4">
-              <h2 id="finitions" className="text-3xl">Les finitions</h2>
+              <h2 id="finitions" className="text-3xl">{t.finishes}</h2>
               <dl className="text-[17px]">
                 {[
-                  ["Boutons", BUTTONS[proposal.btn]],
-                  ["Doublure", LININGS[proposal.lining]],
-                  ["Au col", NECKS[proposal.neck]],
+                  [t.buttons, labels.buttons[proposal.btn]],
+                  [t.lining, labels.linings[proposal.lining]],
+                  [t.neck, labels.necks[proposal.neck]],
                 ].map(([k, v]) => (
                   <div key={k} className="flex justify-between gap-4 border-t border-line py-3">
                     <dt className="text-silver">{k}</dt>
@@ -96,11 +162,11 @@ export function Questionnaire({ fabrics }: { fabrics: FabricLite[] }) {
                 ))}
               </dl>
             </section>
-            <section aria-label="Profil du costume" className="flex flex-col gap-4">
-              {GAUGES.map(([key, label]) => (
+            <section aria-label={t.profile} className="flex flex-col gap-4">
+              {GAUGES.map((key) => (
                 <div key={key} className="flex flex-col gap-2">
                   <div className="flex justify-between text-sm text-silver">
-                    <span>{label}</span>
+                    <span>{t.gauges[key]}</span>
                     <span>{proposal.scores[key]} / 5</span>
                   </div>
                   <div className="h-1 bg-line">
@@ -114,7 +180,7 @@ export function Questionnaire({ fabrics }: { fabrics: FabricLite[] }) {
 
         {proposal.reasons.length > 0 && (
           <section aria-labelledby="pourquoi" className="flex flex-col gap-5 border-t border-line pt-10">
-            <h2 id="pourquoi" className="text-3xl">Pourquoi cette proposition</h2>
+            <h2 id="pourquoi" className="text-3xl">{t.why}</h2>
             <ul className="grid gap-x-12 gap-y-4 md:grid-cols-2">
               {proposal.reasons.map((r) => (
                 <li key={r} className="border-l border-gold pl-4 text-[17px] leading-relaxed text-silver">{r}</li>
@@ -124,25 +190,22 @@ export function Questionnaire({ fabrics }: { fabrics: FabricLite[] }) {
         )}
 
         <div className="flex flex-col gap-4 border border-gold/60 p-6 sm:p-8">
-          <p className="text-[17px] leading-relaxed">
-            Vos réponses sont jointes à votre demande de rendez-vous : Eric les aura sous les yeux pour préparer vos
-            tissus.
-          </p>
+          <p className="text-[17px] leading-relaxed">{t.attached}</p>
           <div className="flex flex-wrap gap-4">
-            <Link href="/#rdv" className="btn btn-gold min-h-14">Prendre rendez-vous</Link>
-            <Link href={proposal.atelierHref} className="btn btn-ghost min-h-14">Voir ce costume dans l'atelier</Link>
-            <button type="button" onClick={() => go(0)} className="btn btn-ghost min-h-14">Modifier mes réponses</button>
+            <Link href={href(lang, "/#rdv")} className="btn btn-gold min-h-14">{t.book}</Link>
+            <Link href={href(lang, proposal.atelierHref)} className="btn btn-ghost min-h-14">{t.seeInAtelier}</Link>
+            <button type="button" onClick={() => go(0)} className="btn btn-ghost min-h-14">{t.edit}</button>
           </div>
-          <p className="text-sm text-silver">L'atelier de création demande un compte gratuit, pour garder vos créations.</p>
+          <p className="text-sm text-silver">{t.account}</p>
         </div>
       </div>
     );
   }
 
   const answered = Object.keys(answers).length;
-  const { theme, themeIndex, question, number } = QUESTIONS[step];
+  const { theme, themeIndex, question, number } = questions[step];
   const value = answers[question.id];
-  const isLast = step === QUESTIONS.length - 1;
+  const isLast = step === questions.length - 1;
 
   /** Choix d'une réponse. À la souris ou au doigt, on passe seul à la question suivante ;
    * au clavier (flèches, espace), on reste sur place : le bouton « Suivant » fait avancer. */
@@ -158,10 +221,10 @@ export function Questionnaire({ fabrics }: { fabrics: FabricLite[] }) {
       {/* Parcours : les cinq thèmes, avec une photo d'ambiance pour celui en cours */}
       <aside className="hidden flex-col gap-6 lg:sticky lg:top-8 lg:flex lg:self-start">
         <div className="relative hidden aspect-[4/5] overflow-hidden lg:block">
-          {THEMES.map((t, i) => (
+          {THEMES.map((th, i) => (
             <Image
-              key={t.id}
-              src={THEME_IMAGES[t.id]}
+              key={th.id}
+              src={THEME_IMAGES[th.id]}
               alt=""
               fill
               sizes="320px"
@@ -171,15 +234,15 @@ export function Questionnaire({ fabrics }: { fabrics: FabricLite[] }) {
           <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-ink via-ink/20 to-transparent" />
           <p className="absolute right-5 bottom-4 left-5 font-serif text-3xl leading-tight">{theme.title}</p>
         </div>
-        <ol className="hidden lg:flex lg:flex-col" aria-label="Thèmes du questionnaire">
-          {THEMES.map((t, i) => {
-            const count = t.questions.filter((q) => answers[q.id]).length;
-            const state = i === themeIndex ? "current" : count === t.questions.length ? "done" : "todo";
+        <ol className="hidden lg:flex lg:flex-col" aria-label={t.themesLabel}>
+          {THEMES.map((th, i) => {
+            const count = th.questions.filter((q) => answers[q.id]).length;
+            const state = i === themeIndex ? "current" : count === th.questions.length ? "done" : "todo";
             return (
-              <li key={t.id} className="flex-1 lg:flex-none">
+              <li key={th.id} className="flex-1 lg:flex-none">
                 <button
                   type="button"
-                  onClick={() => go(QUESTIONS.findIndex((q) => q.themeIndex === i))}
+                  onClick={() => go(questions.findIndex((q) => q.themeIndex === i))}
                   disabled={state === "todo" && i > themeIndex}
                   aria-current={state === "current" ? "step" : undefined}
                   className="group flex w-full cursor-pointer flex-col gap-2 text-left disabled:cursor-default lg:flex-row lg:items-center lg:gap-4 lg:border-b lg:border-line lg:py-3.5"
@@ -197,33 +260,29 @@ export function Questionnaire({ fabrics }: { fabrics: FabricLite[] }) {
                     <span className="hidden lg:inline">{state === "done" ? "✓" : i + 1}</span>
                   </span>
                   <span className={`hidden lg:flex lg:flex-1 lg:items-baseline lg:justify-between ${state === "todo" ? "text-silver" : "text-white"}`}>
-                    <span className={state === "current" ? "font-medium" : ""}>{t.title}</span>
+                    <span className={state === "current" ? "font-medium" : ""}>{th.title}</span>
                     <span className="text-sm text-silver">
-                      {count}/{t.questions.length}
+                      {count}/{th.questions.length}
                     </span>
                   </span>
                   <span className="sr-only">
-                    {t.title}, {count} réponses sur {t.questions.length}
+                    {th.title}, {t.answeredOf(count, th.questions.length)}
                   </span>
                 </button>
               </li>
             );
           })}
         </ol>
-        <p className="hidden text-sm leading-relaxed text-silver lg:block">
-          Environ 3 minutes. Vos réponses restent sur cet appareil jusqu&apos;à votre demande de rendez-vous.
-        </p>
+        <p className="hidden text-sm leading-relaxed text-silver lg:block">{t.duration}</p>
       </aside>
 
       <div className="flex min-h-[32rem] flex-col gap-8">
         <div className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-4 text-sm text-silver">
             <span className="eyebrow text-gold">{theme.title}</span>
-            <span>
-              Question {step + 1} sur {QUESTION_COUNT}
-            </span>
+            <span>{t.questionOf(step + 1, QUESTION_COUNT)}</span>
           </div>
-          <div className="h-1 bg-line" role="progressbar" aria-label="Avancement du questionnaire" aria-valuemin={0} aria-valuemax={QUESTION_COUNT} aria-valuenow={answered}>
+          <div className="h-1 bg-line" role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={QUESTION_COUNT} aria-valuenow={answered}>
             <div className="h-1 bg-gold transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${(answered / QUESTION_COUNT) * 100}%` }} />
           </div>
           {number === 0 && <p className="text-lg text-silver">{theme.intro}</p>}
@@ -273,13 +332,13 @@ export function Questionnaire({ fabrics }: { fabrics: FabricLite[] }) {
         <div className="mt-auto flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
           {step > 0 ? (
             <button type="button" onClick={() => go(step - 1)} className="btn btn-ghost gap-2">
-              <span aria-hidden="true">←</span> Précédente
+              <span aria-hidden="true">←</span> {t.previous}
             </button>
           ) : (
             <span />
           )}
           <button type="button" disabled={!value} onClick={() => go(step + 1)} className="btn btn-gold min-h-14 gap-2 disabled:opacity-40">
-            {isLast ? "Voir ma proposition" : "Suivante"} <span aria-hidden="true">→</span>
+            {isLast ? t.seeProposal : t.next} <span aria-hidden="true">→</span>
           </button>
         </div>
       </div>

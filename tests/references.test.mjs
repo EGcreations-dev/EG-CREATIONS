@@ -21,7 +21,9 @@ const PUBLIC_DIR = path.join(process.cwd(), "public");
 /** Formats de références connus : livres LT et SS, boutons, anciens livres (180-D2001). */
 const REFERENCE_PATTERN = /\b(LT\d{2,3}-\d{3}|SS\d{2}-\d{2}|NJS\d+|CZJ\d+|NKM\d+|NKB\d+|NK1\d+|D1-\d+|\d{3}-[A-Z]\d{3,5})\b/;
 
-const PAGES = ["/", "/conseil", "/atelier", "/mon-espace", "/mariage", "/retouches", "/cgv", "/confidentialite", "/mentions-legales"];
+const FRENCH_PAGES = ["/", "/conseil", "/atelier", "/mon-espace", "/mariage", "/retouches", "/cgv", "/confidentialite", "/mentions-legales"];
+/** Le site anglais reprend chaque page sous /en. */
+const PAGES = [...FRENCH_PAGES, ...FRENCH_PAGES.map((p) => (p === "/" ? "/en" : `/en${p}`))];
 const FEEDS = ["/robots.txt", "/sitemap.xml"];
 
 const db = new PrismaClient();

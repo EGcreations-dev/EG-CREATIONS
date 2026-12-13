@@ -2,8 +2,76 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { bookAppointment, takenSlots, type BookingState } from "@/app/actions";
-import { NEEDS, PLACES, PUBLIC_NEEDS, type Need, type Place } from "@/lib/constants";
+import { NEEDS, NEEDS_EN, PLACES, PLACES_EN, PUBLIC_NEEDS, type Need, type Place } from "@/lib/constants";
+import { href, type Lang } from "@/lib/i18n";
 import { BOOKING_SLOTS } from "@/lib/site";
+
+const COPY = {
+  fr: {
+    needs: NEEDS as Record<Need, string>,
+    places: PLACES as Record<Place, string>,
+    sent: "Demande envoyée",
+    thanks: "Merci, c'est noté.",
+    received: (when: string, place: string) =>
+      `Votre demande pour le ${when}, ${place}, est bien arrivée à l'atelier. Eric vous rappelle pour la confirmer.`,
+    creation: "Votre création sera jointe : ",
+    model: "Modèle demandé : ",
+    profil: "Vos réponses au questionnaire conseil seront jointes.",
+    detach: "Ne pas les joindre",
+    need: "Votre besoin",
+    place: "Lieu du rendez-vous",
+    address: "Adresse du rendez-vous",
+    date: "Date",
+    time: "Heure",
+    pickDate: "Choisissez d'abord une date",
+    full: "Plus de créneau ce jour-là",
+    slot: (s: string) => s.replace(":", "h"),
+    name: "Nom",
+    phone: "Téléphone",
+    email: "E-mail",
+    optional: "(facultatif)",
+    message: "Un mot pour le tailleur",
+    interested: (model: string) => `Je suis intéressé par le modèle ${model}.`,
+    honeypot: "Ne pas remplir",
+    consent: "J'accepte que mes coordonnées servent à organiser ce rendez-vous. Voir la",
+    privacy: "politique de confidentialité",
+    sending: "Envoi en cours",
+    submit: "Demander ce créneau",
+    noCommitment: "Sans engagement et sans paiement. Eric vous rappelle pour confirmer.",
+  },
+  en: {
+    needs: NEEDS_EN,
+    places: PLACES_EN,
+    sent: "Request sent",
+    thanks: "Thank you, that's noted.",
+    received: (when: string, place: string) =>
+      `Your request for ${when}, ${place}, has reached the workshop. Eric will call you back to confirm it.`,
+    creation: "Your design will be attached: ",
+    model: "Model requested: ",
+    profil: "Your answers to the style questionnaire will be attached.",
+    detach: "Don't attach them",
+    need: "What you need",
+    place: "Where to meet",
+    address: "Address for the appointment",
+    date: "Date",
+    time: "Time",
+    pickDate: "Choose a date first",
+    full: "No times left that day",
+    slot: (s: string) => s,
+    name: "Name",
+    phone: "Phone",
+    email: "Email",
+    optional: "(optional)",
+    message: "A note for the tailor",
+    interested: (model: string) => `I am interested in the ${model} model.`,
+    honeypot: "Leave blank",
+    consent: "I agree that my details may be used to arrange this appointment. See the",
+    privacy: "privacy policy",
+    sending: "Sending",
+    submit: "Request this time",
+    noCommitment: "No commitment. Eric will call you back to confirm.",
+  },
+};
 
 /** Clé de sessionStorage où le questionnaire conseil dépose son compte rendu. */
 export const PROFIL_KEY = "eg-profil-conseil";
@@ -16,6 +84,7 @@ type Props = {
   creation?: { id: string; summary: string };
   /** Modèle de la maison demandé depuis la grille. */
   model?: string;
+  lang: Lang;
 };
 
 function Pills<T extends string>(props: {
@@ -54,7 +123,8 @@ function Pills<T extends string>(props: {
   );
 }
 
-export function BookingForm({ minDay, maxDay, defaultNeed = "costume", creation, model }: Props) {
+export function BookingForm({ minDay, maxDay, defaultNeed = "costume", creation, model, lang }: Props) {
+  const c = COPY[lang];
   const [state, action, pending] = useActionState<BookingState, FormData>(bookAppointment, { status: "idle" });
   const [need, setNeed] = useState<Need>(defaultNeed);
   const [place, setPlace] = useState<Place>("atelier");
@@ -91,14 +161,9 @@ export function BookingForm({ minDay, maxDay, defaultNeed = "costume", creation,
   if (state.status === "done") {
     return (
       <div role="status" className="flex flex-col gap-4 border border-rule bg-white p-8 sm:p-10">
-        <p className="eyebrow text-slate">Demande envoyée</p>
-        <h3 className="text-3xl">Merci, c'est noté.</h3>
-        {state.when && (
-          <p className="text-[17px] leading-relaxed text-body">
-            Votre demande pour le {state.when}, {state.place}, est bien arrivée à l'atelier. Eric vous rappelle pour la
-            confirmer.
-          </p>
-        )}
+        <p className="eyebrow text-slate">{c.sent}</p>
+        <h3 className="text-3xl">{c.thanks}</h3>
+        {state.when && <p className="text-[17px] leading-relaxed text-body">{c.received(state.when, state.place)}</p>}
       </div>
     );
   }
@@ -113,19 +178,19 @@ export function BookingForm({ minDay, maxDay, defaultNeed = "costume", creation,
         <div className="flex flex-col gap-2 border-l-2 border-gold bg-paper p-4 text-[15px] text-body">
           {creation && (
             <p>
-              <span className="font-medium text-ink">Votre création sera jointe : </span>
+              <span className="font-medium text-ink">{c.creation}</span>
               {creation.summary}
             </p>
           )}
           {model && (
             <p>
-              <span className="font-medium text-ink">Modèle demandé : </span>
+              <span className="font-medium text-ink">{c.model}</span>
               {model}
             </p>
           )}
           {profil && (
             <p className="flex flex-wrap items-center gap-x-3">
-              <span className="font-medium text-ink">Vos réponses au questionnaire conseil seront jointes.</span>
+              <span className="font-medium text-ink">{c.profil}</span>
               <button
                 type="button"
                 className="link"
@@ -134,7 +199,7 @@ export function BookingForm({ minDay, maxDay, defaultNeed = "costume", creation,
                   setProfil("");
                 }}
               >
-                Ne pas les joindre
+                {c.detach}
               </button>
             </p>
           )}
@@ -142,26 +207,27 @@ export function BookingForm({ minDay, maxDay, defaultNeed = "costume", creation,
       )}
       {creation && <input type="hidden" name="creationId" value={creation.id} />}
       <input type="hidden" name="profil" value={profil} />
+      <input type="hidden" name="lang" value={lang} />
 
       <Pills
-        legend="Votre besoin"
+        legend={c.need}
         name="need"
-        options={PUBLIC_NEEDS.map((n) => [n, NEEDS[n]])}
+        options={PUBLIC_NEEDS.map((n) => [n, c.needs[n]])}
         value={need}
         onChange={setNeed}
         error={err.need}
       />
       <Pills
-        legend="Lieu du rendez-vous"
+        legend={c.place}
         name="place"
-        options={Object.entries(PLACES) as [Place, string][]}
+        options={(Object.keys(PLACES) as Place[]).map((p) => [p, c.places[p]])}
         value={place}
         onChange={setPlace}
         error={err.place}
       />
       {place === "domicile" && (
         <label className="flex flex-col gap-2 font-medium">
-          Adresse du rendez-vous
+          {c.address}
           <input name="address" defaultValue={old.address} autoComplete="street-address" className="field" aria-invalid={!!err.address} />
           {err.address && <span className="text-sm font-normal text-red-800">{err.address}</span>}
         </label>
@@ -169,7 +235,7 @@ export function BookingForm({ minDay, maxDay, defaultNeed = "costume", creation,
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-2 font-medium">
-          Date
+          {c.date}
           <input
             type="date"
             name="day"
@@ -183,11 +249,11 @@ export function BookingForm({ minDay, maxDay, defaultNeed = "costume", creation,
           {err.day && <span className="text-sm font-normal text-red-800">{err.day}</span>}
         </label>
         <label className="flex flex-col gap-2 font-medium">
-          Heure
+          {c.time}
           <select name="time" defaultValue={old.time} className="field" disabled={!day || free.length === 0} aria-invalid={!!err.time}>
-            {!day && <option value="">Choisissez d'abord une date</option>}
-            {day && free.length === 0 && <option value="">Plus de créneau ce jour-là</option>}
-            {day && free.map((s) => <option key={s} value={s}>{s.replace(":", "h")}</option>)}
+            {!day && <option value="">{c.pickDate}</option>}
+            {day && free.length === 0 && <option value="">{c.full}</option>}
+            {day && free.map((s) => <option key={s} value={s}>{c.slot(s)}</option>)}
           </select>
           {err.time && <span className="text-sm font-normal text-red-800">{err.time}</span>}
         </label>
@@ -195,30 +261,30 @@ export function BookingForm({ minDay, maxDay, defaultNeed = "costume", creation,
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-2 font-medium">
-          Nom
+          {c.name}
           <input name="name" defaultValue={old.name} autoComplete="name" className="field" aria-invalid={!!err.name} />
           {err.name && <span className="text-sm font-normal text-red-800">{err.name}</span>}
         </label>
         <label className="flex flex-col gap-2 font-medium">
-          Téléphone
+          {c.phone}
           <input type="tel" name="phone" defaultValue={old.phone} autoComplete="tel" className="field" aria-invalid={!!err.phone} />
           {err.phone && <span className="text-sm font-normal text-red-800">{err.phone}</span>}
         </label>
       </div>
       <label className="flex flex-col gap-2 font-medium">
-        <span>E-mail <span className="font-normal text-slate">(facultatif)</span></span>
+        <span>{c.email} <span className="font-normal text-slate">{c.optional}</span></span>
         <input type="email" name="email" defaultValue={old.email} autoComplete="email" className="field" aria-invalid={!!err.email} />
         {err.email && <span className="text-sm font-normal text-red-800">{err.email}</span>}
       </label>
       <label className="flex flex-col gap-2 font-medium">
-        <span>Un mot pour le tailleur <span className="font-normal text-slate">(facultatif)</span></span>
-        <textarea name="message" rows={3} defaultValue={old.message ?? (model ? `Je suis intéressé par le modèle ${model}.` : "")} className="field" />
+        <span>{c.message} <span className="font-normal text-slate">{c.optional}</span></span>
+        <textarea name="message" rows={3} defaultValue={old.message ?? (model ? c.interested(model) : "")} className="field" />
       </label>
 
       {/* Piège à robots : invisible et hors tabulation. */}
       <div aria-hidden="true" className="absolute -left-[9999px]">
         <label>
-          Ne pas remplir
+          {c.honeypot}
           <input name="website" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
@@ -226,16 +292,16 @@ export function BookingForm({ minDay, maxDay, defaultNeed = "costume", creation,
       <label className="flex items-start gap-3 text-[15px] text-body">
         <input type="checkbox" name="consent" className="mt-1 size-5 shrink-0 accent-ink" />
         <span>
-          J'accepte que mes coordonnées servent à organiser ce rendez-vous. Voir la{" "}
-          <a href="/confidentialite" className="link">politique de confidentialité</a>.
+          {c.consent}{" "}
+          <a href={href(lang, "/confidentialite")} className="link">{c.privacy}</a>.
           {err.consent && <span className="block text-sm text-red-800">{err.consent}</span>}
         </span>
       </label>
 
       <button type="submit" disabled={pending} className="btn btn-ink min-h-14">
-        {pending ? "Envoi en cours" : "Demander ce créneau"}
+        {pending ? c.sending : c.submit}
       </button>
-      <p className="text-sm text-slate">Sans engagement et sans paiement. Eric vous rappelle pour confirmer.</p>
+      <p className="text-sm text-slate">{c.noCommitment}</p>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 // Options de l'atelier de création, partagées entre le navigateur et le serveur.
 // Pas de "use client" ici : les server actions recalculent le résumé avec ces mêmes fonctions.
 import { z } from "zod";
+import { LOCALE, type Lang } from "@/lib/i18n";
 
 export const SEX_IDS = ["homme", "femme"] as const;
 export const SEXES: Record<(typeof SEX_IDS)[number], string> = { homme: "Homme", femme: "Femme" };
@@ -105,6 +106,82 @@ export const SHOES: Record<ShoeId, { label: string; color: string }> = {
   marron: { label: "Marron foncé", color: "#3B2418" },
 };
 
+/**
+ * Libellés affichés de chaque option, par langue. Les identifiants et les index enregistrés dans la
+ * création ne changent pas ; les listes françaises ci-dessus restent la référence (couleurs, gestion).
+ */
+export type OptionLabels = {
+  sexes: Record<(typeof SEX_IDS)[number], string>;
+  builds: readonly string[];
+  skins: readonly string[];
+  cuts: Record<CutId, { label: string; short: string; desc: string }>;
+  lapels: Record<LapelId, { label: string; desc: string }>;
+  buttons: Record<ButtonId, string>;
+  necks: Record<NeckId, string>;
+  linings: readonly string[];
+  trousers: Record<TrouserId, { label: string; desc: string }>;
+  shirts: readonly string[];
+  collars: Record<CollarId, string>;
+  ties: readonly string[];
+  shoes: Record<ShoeId, string>;
+  /** Jauges : formalité, légèreté, audace. */
+  stats: readonly [string, string, string];
+};
+
+const mapValues = <K extends string, V, W>(record: Record<K, V>, fn: (v: V) => W) =>
+  Object.fromEntries(Object.entries(record).map(([k, v]) => [k, fn(v as V)])) as Record<K, W>;
+
+const LABELS_FR: OptionLabels = {
+  sexes: SEXES,
+  builds: BUILDS,
+  skins: SKINS.map((s) => s.label),
+  cuts: CUTS,
+  lapels: LAPELS,
+  buttons: mapValues(BUTTONS, (b) => b.label),
+  necks: NECKS,
+  linings: LININGS.map((l) => l.label),
+  trousers: TROUSERS,
+  shirts: SHIRTS.map((s) => s.label),
+  collars: COLLARS,
+  ties: TIES.map((t) => t.label),
+  shoes: mapValues(SHOES, (s) => s.label),
+  stats: ["Formalité", "Légèreté", "Audace"],
+};
+
+const LABELS_EN: OptionLabels = {
+  sexes: { homme: "Men", femme: "Women" },
+  builds: ["Slim", "Regular", "Athletic"],
+  skins: ["Fair skin", "Medium skin", "Olive skin", "Dark skin", "Very dark skin"],
+  cuts: {
+    droit: { label: "Single-breasted, 2 buttons", short: "Single-breasted", desc: "The classic, for every day" },
+    croise: { label: "Double-breasted, 6 buttons", short: "Double-breasted", desc: "Italian poise" },
+    smoking: { label: "Dinner suit", short: "Dinner suit", desc: "Ceremonies and evenings" },
+    blazer: { label: "Blazer", short: "Blazer", desc: "A jacket on its own, worn with odd trousers" },
+  },
+  lapels: {
+    crante: { label: "Notch", desc: "Understated and versatile" },
+    pointe: { label: "Peak", desc: "Sharper, more formal" },
+    chale: { label: "Shawl", desc: "In the spirit of evening wear" },
+  },
+  buttons: { corne: "Black horn", nacre: "Mother-of-pearl", dore: "Gilt metal", ton: "Tone on tone" },
+  necks: { cravate: "Tie", noeud: "Bow tie", ouvert: "Open collar" },
+  linings: ["Burgundy", "Royal blue", "Gold", "Forest green", "Ivory", "Black"],
+  trousers: {
+    droit: { label: "Straight", desc: "The classic line, from knee to shoe" },
+    fusele: { label: "Tapered", desc: "Narrowing to the ankle, more modern" },
+    large: { label: "Wide", desc: "A wide leg with a soft drape" },
+  },
+  shirts: ["White", "Sky blue", "Blue stripe", "Pale pink", "Ivory", "Black"],
+  collars: { classique: "Classic collar", italien: "Cutaway collar", casse: "Wing collar", boutonne: "Button-down collar" },
+  ties: ["Burgundy", "Navy", "Black", "Silver", "Bottle green", "Gold"],
+  shoes: { noir: "Black Oxford", cognac: "Cognac", marron: "Dark brown" },
+  stats: ["Formality", "Lightness", "Boldness"],
+};
+
+export function optionLabels(lang: Lang): OptionLabels {
+  return lang === "en" ? LABELS_EN : LABELS_FR;
+}
+
 /** État enregistré d'une création (champ `config` de la table Creation, en JSON). */
 export const configSchema = z.object({
   sex: z.enum(SEX_IDS),
@@ -204,9 +281,9 @@ export function resolveVest(config: Config, vests: AtelierStyle[]): AtelierStyle
   return vests.find((s) => s.id === config.vest && isCompatible(s, config.cut)) ?? null;
 }
 
-/** Largeur d'un revers, « 8,9 cm ». */
-export function widthLabel(widthCm: number | null): string | null {
-  return widthCm == null ? null : `${widthCm.toLocaleString("fr-FR")} cm`;
+/** Largeur d'un revers, « 8,9 cm » (« 8.9 cm » en anglais). */
+export function widthLabel(widthCm: number | null, lang: Lang = "fr"): string | null {
+  return widthCm == null ? null : `${widthCm.toLocaleString(LOCALE[lang])} cm`;
 }
 
 /**
@@ -264,19 +341,22 @@ export function hasSatin(config: Pick<Config, "satin" | "cut">): boolean {
 /** Nom d'un bouton sans le mot « bouton » en tête, pour ne pas le répéter dans la phrase. */
 const bare = (name: string) => name.replace(/^bouton\s+/i, "");
 
-/** Phrase lisible par le tailleur : coupe, tissu, revers, boutons, doublure, initiales. */
-export function summarize(
-  config: Config,
-  fabric: Pick<AtelierFabric, "name">,
-  styles: {
-    lapel?: AtelierStyle | null;
-    vest?: AtelierStyle | null;
-    trouserFabric?: Pick<AtelierFabric, "name"> | null;
-    shirtFabric?: Pick<AtelierFabric, "name"> | null;
-    button?: Pick<AtelierButton, "name"> | null;
-    shirtButton?: Pick<AtelierButton, "name"> | null;
-  } = {},
-): string {
+type SummaryStyles = {
+  lapel?: AtelierStyle | null;
+  vest?: AtelierStyle | null;
+  trouserFabric?: Pick<AtelierFabric, "name"> | null;
+  shirtFabric?: Pick<AtelierFabric, "name"> | null;
+  button?: Pick<AtelierButton, "name"> | null;
+  shirtButton?: Pick<AtelierButton, "name"> | null;
+};
+
+/**
+ * Phrase lisible : coupe, tissu, revers, boutons, doublure, initiales. En français par défaut : c'est
+ * le résumé enregistré pour le tailleur. L'anglais ne sert qu'à l'affichage du site anglais. Les noms
+ * de tissus, de styles et de boutons restent ceux de la base.
+ */
+export function summarize(config: Config, fabric: Pick<AtelierFabric, "name">, styles: SummaryStyles = {}, lang: Lang = "fr"): string {
+  if (lang === "en") return summarizeEn(config, fabric, styles);
   const lapel = styles.lapel ? styles.lapel.name : LAPELS[config.lapel].label;
   const trouser =
     `pantalon ${TROUSERS[config.trouser].label.toLowerCase()}` +
@@ -302,23 +382,56 @@ export function summarize(
   );
 }
 
-/** Titre proposé par défaut, par exemple « Croisé laine bleu marine ». */
-export function defaultTitle(config: Config, fabric: Pick<AtelierFabric, "name">): string {
-  return `${CUTS[config.cut].short} ${fabric.name.toLowerCase()}`.slice(0, TITLE_MAX);
+/** Même phrase en anglais, pour le site anglais. */
+function summarizeEn(config: Config, fabric: Pick<AtelierFabric, "name">, styles: SummaryStyles): string {
+  const L = LABELS_EN;
+  const low = (text: string) => text.toLowerCase();
+  const lapel = styles.lapel ? styles.lapel.name : L.lapels[config.lapel].label;
+  const trouser =
+    `${low(L.trousers[config.trouser].label)} trousers` +
+    (styles.trouserFabric ? ` in ${low(styles.trouserFabric.name)}` : "") +
+    (config.pleats ? " with pleats" : "") +
+    (config.cuffs ? " with turn-ups" : "");
+  const neck =
+    config.neck === "cravate"
+      ? `, ${low(L.ties[config.tie])} tie`
+      : config.neck === "noeud"
+        ? `, ${low(L.ties[config.tie])} bow tie`
+        : "";
+  return (
+    `${L.cuts[config.cut].label}, ${low(fabric.name)}, ${low(lapel)} lapel` +
+    (hasSatin(config) ? " in satin" : "") +
+    (styles.vest ? `, ${low(styles.vest.name)}` : "") +
+    `, ${low(styles.button ? bare(styles.button.name) : L.buttons[config.btn])} buttons, ${low(L.linings[config.lining])} lining` +
+    `, ${trouser}, ${low(styles.shirtFabric?.name ?? L.shirts[config.shirt])} shirt with ${low(L.collars[config.collar])}` +
+    (styles.shirtButton ? `, ${low(bare(styles.shirtButton.name))} shirt buttons` : "") +
+    neck +
+    `, ${low(L.shoes[config.shoes])} shoes` +
+    (config.initials ? `, initials ${config.initials}` : "")
+  );
+}
+
+/**
+ * Titre proposé par défaut, par exemple « Croisé laine bleu marine » (« Double-breasted laine bleu
+ * marine » en anglais : le nom du tissu reste celui de la base). Le titre enregistré reste en français.
+ */
+export function defaultTitle(config: Config, fabric: Pick<AtelierFabric, "name">, lang: Lang = "fr"): string {
+  return `${optionLabels(lang).cuts[config.cut].short} ${fabric.name.toLowerCase()}`.slice(0, TITLE_MAX);
 }
 
 const clamp = (n: number) => Math.max(1, Math.min(5, n));
 
 /** Les trois jauges affichées sous le personnage, de 1 à 5. */
-export function stats(config: Config, fabric: Pick<AtelierFabric, "formal" | "light" | "bold">) {
+export function stats(config: Config, fabric: Pick<AtelierFabric, "formal" | "light" | "bold">, lang: Lang = "fr") {
+  const [formal, light, bold] = optionLabels(lang).stats;
   return [
     {
-      label: "Formalité",
+      label: formal,
       value: clamp(fabric.formal + (config.cut === "smoking" ? 1 : 0) - (config.cut === "blazer" ? 1 : 0)),
     },
-    { label: "Légèreté", value: clamp(fabric.light) },
+    { label: light, value: clamp(fabric.light) },
     {
-      label: "Audace",
+      label: bold,
       value: clamp(fabric.bold + (config.lapel === "pointe" ? 1 : 0) - (config.cut === "droit" ? 1 : 0)),
     },
   ];

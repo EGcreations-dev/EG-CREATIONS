@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { patternKind } from "@/lib/constants";
+import type { Lang } from "@/lib/i18n";
 import { BUTTONS, LININGS, SHIRTS, SHOES, SKINS, TIES, hasSatin, type AtelierFabric, type AtelierStyle, type Config } from "./options";
 
 const SLEEVE_L = "88,142 60,162 50,336 78,340";
@@ -80,6 +81,7 @@ export function Figure({
   shirtFabric,
   className,
   style,
+  lang = "fr",
 }: {
   config: Config;
   fabric: AtelierFabric;
@@ -90,6 +92,7 @@ export function Figure({
   shirtFabric?: AtelierFabric | null;
   className?: string;
   style?: React.CSSProperties;
+  lang?: Lang;
 }) {
   // Identifiants de motifs uniques, débarrassés des caractères qui gêneraient url(#…).
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -122,7 +125,7 @@ export function Figure({
   const lapelR = widen(LAPEL_POINTS[shape][1], 1, k);
 
   return (
-    <svg viewBox="0 0 300 620" role="img" aria-label="Aperçu du personnage et de son costume" className={className} style={style}>
+    <svg viewBox="0 0 300 620" role="img" aria-label={lang === "en" ? "Preview of the figure and the suit" : "Aperçu du personnage et de son costume"} className={className} style={style}>
       <defs>
         {photo && (
           // Pavage miroir : chaque carreau est retourné par rapport à son voisin, les raccords ne se voient pas.

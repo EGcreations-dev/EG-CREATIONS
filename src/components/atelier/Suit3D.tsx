@@ -6,6 +6,7 @@ import { ContactShadows, Environment, Lightformer, OrbitControls, RoundedBox, us
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { patternKind } from "@/lib/constants";
+import type { Lang } from "@/lib/i18n";
 import { BUTTONS, LININGS, SHIRTS, SHOES, TIES, hasSatin, type AtelierButton, type AtelierFabric, type AtelierStyle, type Config } from "./options";
 import { siblingModels, type Model3D, type Part } from "./models3d";
 
@@ -1145,14 +1146,21 @@ class Fallback extends Component<{ fallback: ReactNode; children: ReactNode }, {
  * Costume en 3D : le client le fait tourner à la souris ou au doigt.
  * Si le modèle ne se charge pas ou que WebGL manque, on affiche `fallback` (l'aperçu dessiné).
  */
+const COPY = {
+  fr: { loading: "Préparation du costume en 3D…", hint: "Faites glisser pour tourner autour du costume", credits: "Modèles 3D :" },
+  en: { loading: "Preparing the 3D suit…", hint: "Drag to turn the suit around", credits: "3D models:" },
+} as const;
+
 export function Suit3D({
   focus,
   zoom,
   label,
   fallback,
   className,
+  lang = "fr",
   ...suit
-}: SuitProps & { focus: Focus; zoom: number; label: string; fallback: ReactNode; className?: string }) {
+}: SuitProps & { focus: Focus; zoom: number; label: string; fallback: ReactNode; className?: string; lang?: Lang }) {
+  const t = COPY[lang];
   const { active } = useProgress();
   const [turned, setTurned] = useState(false);
   return (
@@ -1197,16 +1205,16 @@ export function Suit3D({
         </Canvas>
         {active ? (
           <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center text-[15px] text-slate">
-            Préparation du costume en 3D…
+            {t.loading}
           </p>
         ) : !turned ? (
           <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[12px] tracking-wide text-slate">
-            Faites glisser pour tourner autour du costume
+            {t.hint}
           </p>
         ) : null}
         {suit.model.credits?.length ? (
           <p className="absolute top-1 right-2 max-w-[45%] rounded-sm text-right bg-[#f7f3ec]/80 px-1 text-[10px] text-slate/80">
-            Modèles 3D :{" "}
+            {t.credits}{" "}
             {suit.model.credits.map((c, i) => (
               <span key={c.href}>
                 {i > 0 && ", "}

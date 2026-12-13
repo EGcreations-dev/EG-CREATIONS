@@ -200,3 +200,102 @@ export const MODEL_CATEGORIES = {
 /** Grilles de tarifs modifiables depuis /gestion/tarifs. */
 export const PRICE_GRIDS = { "sur-mesure": "Sur-mesure", retouches: "Retouches" } as const;
 export type PriceGrid = keyof typeof PRICE_GRIDS;
+
+// Libellés anglais du site public (/en). Les valeurs stockées en base ne changent pas : seule
+// l'étiquette affichée suit la langue. La gestion garde les libellés français ci-dessus.
+
+export const NEEDS_EN: Record<Need, string> = {
+  costume: "Bespoke suit",
+  mariage: "Wedding outfit",
+  chemise: "Shirt",
+  chaussures: "Shoes",
+  retouche: "Alteration",
+  essayage: "Fitting",
+  retrait: "Collection",
+};
+
+export const PLACES_EN: Record<Place, string> = {
+  atelier: "At the workshop, Paris 8e",
+  domicile: "At my home",
+};
+
+export const FABRIC_PATTERNS_EN: Record<FabricPattern, string> = {
+  uni: "Plain",
+  uni_texture: "Textured plain",
+  rayure_fine: "Pinstripe",
+  rayure_tennis: "Chalk stripe",
+  carreaux: "Check",
+  prince_de_galles: "Prince of Wales check",
+  pied_de_poule: "Houndstooth",
+  chevron: "Herringbone",
+  brocart: "Brocade",
+  autre: "Other",
+};
+
+/** Noms de couleur des tissus (colorName, en français en base) et leur traduction. */
+export const FABRIC_COLORS_EN: Record<(typeof FABRIC_COLORS)[number], string> = {
+  Noir: "Black",
+  Anthracite: "Charcoal",
+  Gris: "Grey",
+  "Gris clair": "Light grey",
+  Blanc: "White",
+  Écru: "Ecru",
+  Beige: "Beige",
+  Marron: "Brown",
+  Bordeaux: "Burgundy",
+  Rouge: "Red",
+  Orange: "Orange",
+  Rose: "Pink",
+  Lilas: "Lilac",
+  Violet: "Purple",
+  Vert: "Green",
+  "Gris vert": "Grey green",
+  Bleu: "Blue",
+  "Bleu ciel": "Sky blue",
+  "Bleu marine": "Navy",
+};
+
+/** Couleur de tissu affichée : la traduction anglaise quand elle est connue, sinon le nom enregistré. */
+export function colorLabel(colorName: string, lang: "fr" | "en"): string {
+  return lang === "en" ? ((FABRIC_COLORS_EN as Record<string, string>)[colorName] ?? colorName) : colorName;
+}
+
+export const FABRIC_USAGES_EN: Record<FabricUsage, string> = { costume: "Suit", chemise: "Shirt" };
+
+export const CARE_OPTIONS_EN: Record<CareOption, string> = {
+  "anti-froissage": "Crease resistant",
+  "non-repassage": "Non-iron",
+  "sechage-rapide": "Quick drying",
+};
+
+export const BUTTON_CATEGORIES_EN: Record<ButtonCategory, string> = {
+  "costume-manteau": "Suit & coat",
+  chemise: "Shirt",
+  corne: "Genuine horn",
+};
+
+export const LAPEL_SHAPES_EN: Record<keyof typeof LAPEL_SHAPES, string> = { crante: "Notch", pointe: "Peak", chale: "Shawl" };
+
+export const VEST_SHAPES_EN: Record<keyof typeof VEST_SHAPES, string> = {
+  "droit-v-4": "Single-breasted, V neck, 4 buttons",
+  "droit-v-5": "Single-breasted, V neck, 5 buttons",
+  "droit-u-3": "Single-breasted, U neck, 3 buttons",
+  "croise-v-6": "Double-breasted, V neck, 6 buttons",
+  "croise-v-8": "Double-breasted, V neck, 8 buttons",
+  "croise-u-6": "Double-breasted, U neck, 6 buttons",
+};
+
+export const FABRIC_FAMILIES_EN: Record<FabricFamily, string> = {
+  laine: "Plain wools",
+  motif: "Stripes and checks",
+  lin: "Linens",
+  ceremonie: "Ceremony",
+};
+
+export const ORDER_STEPS_EN: Record<OrderStep, string> = {
+  mesures: "Measurements",
+  fabrication: "In the making",
+  essayage: "Fitting",
+  pret: "Ready",
+  livre: "Delivered",
+};

@@ -1,16 +1,54 @@
 import Image from "next/image";
 import Link from "next/link";
+import { href, type Lang } from "@/lib/i18n";
 import { FabricVideo } from "./FabricVideo";
 import styles from "./Home.module.css";
 
+const COPY = {
+  fr: {
+    steps: (count: number) => [
+      { title: "Le tissu", text: count > 1 ? `${count} draps photographiés, de la flanelle au prince-de-galles.` : "Les draps de nos livres, photographiés." },
+      { title: "La coupe", text: "Droit, croisé, smoking ou blazer ; revers, gilet, pantalon, doublure." },
+      { title: "La chemise et les boutons", text: "Popelines, oxfords, boutons de corne ou de nacre." },
+      { title: "L'envoi au tailleur", text: "Eric reçoit votre création et prépare votre rendez-vous." },
+    ],
+    video:
+      "Démonstration de l'atelier en ligne : un costume en 3D tourne sur lui-même pendant que le tissu change, puis la silhouette femme",
+    overline: "L'atelier de création",
+    title: "Composez votre costume, et voyez-le en 3D",
+    text:
+      "Choisissez chaque détail depuis chez vous : le costume se transforme sous vos yeux et tourne à 360 degrés. Votre création est enregistrée dans votre espace, prête pour le rendez-vous.",
+    figures: "Commencer par une silhouette",
+    homme: ["Homme", "Costume homme en 3D"],
+    femme: ["Femme", "Tailleur pantalon femme en 3D"],
+    create: "Créer mon costume",
+    guided: "Être guidé en 20 questions",
+  },
+  en: {
+    steps: (count: number) => [
+      { title: "The cloth", text: count > 1 ? `${count} cloths photographed, from flannel to Prince of Wales check.` : "The cloths from our books, photographed." },
+      { title: "The cut", text: "Single-breasted, double-breasted, dinner suit or blazer; lapels, waistcoat, trousers, lining." },
+      { title: "The shirt and buttons", text: "Poplins, oxfords, horn or mother-of-pearl buttons." },
+      { title: "Sending it to the tailor", text: "Eric receives your design and prepares your appointment." },
+    ],
+    video:
+      "Demonstration of the online studio: a 3D suit turns slowly as the cloth changes, followed by the women's figure",
+    overline: "The design studio",
+    title: "Design your suit and see it in 3D",
+    text:
+      "Choose every detail from home: the suit changes before your eyes and turns through 360 degrees. Your design is saved in your account, ready for your appointment.",
+    figures: "Start with a figure",
+    homme: ["Men", "Men's suit in 3D"],
+    femme: ["Women", "Women's trouser suit in 3D"],
+    create: "Design my suit",
+    guided: "Be guided in 20 questions",
+  },
+};
+
 /** Mise en avant de l'atelier de création en ligne, juste sous l'ouverture de l'accueil. */
-export function HomeAtelier({ count }: { count: number }) {
-  const steps = [
-    { title: "Le tissu", text: count > 1 ? `${count} draps photographiés, de la flanelle au prince-de-galles.` : "Les draps de nos livres, photographiés." },
-    { title: "La coupe", text: "Droit, croisé, smoking ou blazer ; revers, gilet, pantalon, doublure." },
-    { title: "La chemise et les boutons", text: "Popelines, oxfords, boutons de corne ou de nacre." },
-    { title: "L'envoi au tailleur", text: "Eric reçoit votre création et prépare votre rendez-vous." },
-  ];
+export function HomeAtelier({ count, lang }: { count: number; lang: Lang }) {
+  const c = COPY[lang];
+  const steps = c.steps(count);
   return (
     <section id="atelier-3d" aria-labelledby="titre-atelier" className="border-b border-gold/40 bg-[#1d1410] text-paper">
       <div className="mx-auto grid w-[91%] max-w-360 items-center gap-12 py-20 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20 lg:py-32">
@@ -20,17 +58,17 @@ export function HomeAtelier({ count }: { count: number }) {
             poster="/videos/atelier-3d.jpg"
             aspect="aspect-[4/5]"
             background="bg-[#f3eee6]"
-            label="Démonstration de l'atelier en ligne : un costume en 3D tourne sur lui-même pendant que le tissu change, puis la silhouette femme"
+            label={c.video}
+            lang={lang}
           />
         </div>
         <div className="flex flex-col items-start gap-6">
-          <p data-reveal className={`${styles.overline} text-[#dfbd8c]`}>L&apos;atelier de création</p>
+          <p data-reveal className={`${styles.overline} text-[#dfbd8c]`}>{c.overline}</p>
           <h2 id="titre-atelier" data-reveal className={styles.heading}>
-            Composez votre costume, et voyez-le en 3D
+            {c.title}
           </h2>
           <p data-reveal className="max-w-[34em] text-lg leading-relaxed text-[#eee6dc]">
-            Choisissez chaque détail depuis chez vous : le costume se transforme sous vos yeux et tourne à 360 degrés.
-            Votre création est enregistrée dans votre espace, prête pour le rendez-vous.
+            {c.text}
           </p>
           <ol className="grid w-full gap-x-8 gap-y-5 sm:grid-cols-2">
             {steps.map((s, i) => (
@@ -45,16 +83,11 @@ export function HomeAtelier({ count }: { count: number }) {
               </li>
             ))}
           </ol>
-          <div data-reveal className="flex gap-3" role="group" aria-label="Commencer par une silhouette">
-            {(
-              [
-                ["homme", "Homme", "Costume homme en 3D"],
-                ["femme", "Femme", "Tailleur pantalon femme en 3D"],
-              ] as const
-            ).map(([sex, label, alt]) => (
+          <div data-reveal className="flex gap-3" role="group" aria-label={c.figures}>
+            {(["homme", "femme"] as const).map((sex) => [sex, ...c[sex]] as const).map(([sex, label, alt]) => (
               <Link
                 key={sex}
-                href={`/atelier?sex=${sex}`}
+                href={href(lang, `/atelier?sex=${sex}`)}
                 className="group flex w-28 flex-col border border-gold/50 bg-[#f3eee6] text-ink transition-colors hover:border-gold sm:w-32"
               >
                 <span className="relative block aspect-[4/5] overflow-hidden">
@@ -65,11 +98,11 @@ export function HomeAtelier({ count }: { count: number }) {
             ))}
           </div>
           <div data-reveal className="flex flex-wrap gap-3">
-            <Link href="/atelier" className={`${styles.action} ${styles.gold}`}>
-              Créer mon costume <span aria-hidden="true">→</span>
+            <Link href={href(lang, "/atelier")} className={`${styles.action} ${styles.gold}`}>
+              {c.create} <span aria-hidden="true">→</span>
             </Link>
-            <Link href="/conseil" className={`${styles.action} ${styles.outline}`}>
-              Être guidé en 20 questions
+            <Link href={href(lang, "/conseil")} className={`${styles.action} ${styles.outline}`}>
+              {c.guided}
             </Link>
           </div>
         </div>
