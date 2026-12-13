@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fabricSwatchStyle } from "@/lib/constants";
-import { PROPOSAL_LABELS, QUESTION_COUNT, recommend, themesFor, type Answers, type FabricLite } from "@/lib/conseil";
+import { isAsked, PROPOSAL_LABELS, recommend, themesFor, type Answers, type FabricLite } from "@/lib/conseil";
 import { href, type Lang } from "@/lib/i18n";
 import { PROFIL_KEY } from "@/components/site/BookingForm";
 
@@ -33,12 +34,14 @@ const COPY = {
     account: "L'atelier de création demande un compte gratuit, pour garder vos créations.",
     themesLabel: "Thèmes du questionnaire",
     answeredOf: (count: number, total: number) => `${count} réponses sur ${total}`,
-    duration: "Environ 3 minutes. Vos réponses restent sur cet appareil jusqu'à votre demande de rendez-vous.",
+    duration: "Environ 3 minutes. Les questions s'adaptent à vos réponses, qui restent sur cet appareil jusqu'à votre demande de rendez-vous.",
     questionOf: (n: number, total: number) => `Question ${n} sur ${total}`,
     progress: "Avancement du questionnaire",
     previous: "Précédente",
     next: "Suivante",
     seeProposal: "Voir ma proposition",
+    preview: (cut: string, fabric: string) => `${cut} dans le tissu ${fabric}, en 3D`,
+    customize: "Personnaliser dans l'atelier",
   },
   en: {
     gauges: { formal: "Formality", light: "Lightness", bold: "Boldness" },
@@ -64,23 +67,27 @@ const COPY = {
     account: "The design studio asks for a free account, so your designs are kept.",
     themesLabel: "Questionnaire themes",
     answeredOf: (count: number, total: number) => `${count} of ${total} answered`,
-    duration: "About 3 minutes. Your answers stay on this device until you request an appointment.",
+    duration: "About 3 minutes. The questions adapt to your answers, which stay on this device until you request an appointment.",
     questionOf: (n: number, total: number) => `Question ${n} of ${total}`,
     progress: "Questionnaire progress",
     previous: "Previous",
     next: "Next",
     seeProposal: "See my suggestion",
+    preview: (cut: string, fabric: string) => `${cut} in the ${fabric} cloth, in 3D`,
+    customize: "Customise in the design studio",
   },
 } satisfies Record<Lang, unknown>;
 
 const GAUGES = ["formal", "light", "bold"] as const;
 
-/** Les 20 questions à la suite, avec leur thème et leur rang dans le thème, dans chaque langue. */
-const questionsFor = (lang: Lang) =>
+/** Les questions posées, vu les réponses déjà données, avec leur thème et leur rang dans le thème. */
+const askedQuestions = (lang: Lang, answers: Answers) =>
   themesFor(lang).flatMap((theme, themeIndex) =>
-    theme.questions.map((question, number) => ({ theme, themeIndex, question, number })),
+    theme.questions.filter((q) => isAsked(q, answers)).map((question, number) => ({ theme, themeIndex, question, number })),
   );
-const QUESTIONS = { fr: questionsFor("fr"), en: questionsFor("en") };
+
+// L'aperçu 3D n'est chargé qu'à l'affichage de la proposition.
+const ProposalPreview = dynamic(() => import("./ProposalPreview"), { ssr: false });
 
 const THEME_IMAGES: Record<string, string> = {
   occasion: "/ambiance/11-noeud-papillon-ivoire.webp",
@@ -94,9 +101,9 @@ export function Questionnaire({ fabrics, lang }: { fabrics: FabricLite[]; lang: 
   const t = COPY[lang];
   const labels = PROPOSAL_LABELS[lang];
   const THEMES = themesFor(lang);
-  const questions = QUESTIONS[lang];
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>({});
+  const questions = useMemo(() => askedQuestions(lang, answers), [lang, answers]);
   const top = useRef<HTMLDivElement>(null);
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pointer = useRef(false);
@@ -120,12 +127,31 @@ export function Questionnaire({ fabrics, lang }: { fabrics: FabricLite[]; lang: 
   if (proposal) {
     return (
       <div ref={top} tabIndex={-1} className="flex flex-col gap-14 outline-none">
-        <div className="flex max-w-[720px] flex-col gap-4">
-          <p className="eyebrow text-gold">{t.proposal}</p>
-          <h1 className="text-4xl leading-[1.08] sm:text-6xl">
-            {labels.cuts[proposal.cut]}, <em>{t.lapel(labels.lapels[proposal.lapel])}</em>
-          </h1>
-          <p className="text-lg leading-relaxed text-silver">{t.proposalIntro}</p>
+        <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14">
+          {proposal.fabrics[0] && (
+            <div
+              className="relative aspect-[4/5] max-h-[72vh] w-full overflow-hidden border border-line text-ink"
+              style={{ background: "radial-gradient(ellipse 70% 55% at 50% 42%, #fffef9 0%, #f7f3ec 48%, #eee8de 100%)" }}
+            >
+              <ProposalPreview
+                proposal={proposal}
+                lang={lang}
+                label={t.preview(labels.cuts[proposal.cut], proposal.fabrics[0].name)}
+              />
+            </div>
+          )}
+          <div className="flex flex-col gap-5">
+            <p className="eyebrow text-gold">{t.proposal}</p>
+            <h1 className="text-4xl leading-[1.08] sm:text-6xl">
+              {labels.cuts[proposal.cut]}, <em>{t.lapel(labels.lapels[proposal.lapel])}</em>
+            </h1>
+            <p className="text-lg leading-relaxed text-silver">{t.proposalIntro}</p>
+            <div className="flex flex-wrap gap-4">
+              <Link href={href(lang, proposal.atelierHref)} className="btn btn-gold min-h-14">{t.customize}</Link>
+              <Link href={href(lang, "/#rdv")} className="btn btn-ghost min-h-14">{t.book}</Link>
+            </div>
+            <p className="text-sm text-silver">{t.account}</p>
+          </div>
         </div>
 
         <div className="grid gap-12 lg:grid-cols-[1.2fr_0.8fr]">
@@ -202,7 +228,8 @@ export function Questionnaire({ fabrics, lang }: { fabrics: FabricLite[]; lang: 
     );
   }
 
-  const answered = Object.keys(answers).length;
+  const answered = questions.filter((q) => answers[q.question.id]).length;
+  const total = questions.length;
   const { theme, themeIndex, question, number } = questions[step];
   const value = answers[question.id];
   const isLast = step === questions.length - 1;
@@ -236,8 +263,9 @@ export function Questionnaire({ fabrics, lang }: { fabrics: FabricLite[]; lang: 
         </div>
         <ol className="hidden lg:flex lg:flex-col" aria-label={t.themesLabel}>
           {THEMES.map((th, i) => {
-            const count = th.questions.filter((q) => answers[q.id]).length;
-            const state = i === themeIndex ? "current" : count === th.questions.length ? "done" : "todo";
+            const asked = th.questions.filter((q) => isAsked(q, answers));
+            const count = asked.filter((q) => answers[q.id]).length;
+            const state = i === themeIndex ? "current" : count === asked.length ? "done" : "todo";
             return (
               <li key={th.id} className="flex-1 lg:flex-none">
                 <button
@@ -262,11 +290,11 @@ export function Questionnaire({ fabrics, lang }: { fabrics: FabricLite[]; lang: 
                   <span className={`hidden lg:flex lg:flex-1 lg:items-baseline lg:justify-between ${state === "todo" ? "text-silver" : "text-white"}`}>
                     <span className={state === "current" ? "font-medium" : ""}>{th.title}</span>
                     <span className="text-sm text-silver">
-                      {count}/{th.questions.length}
+                      {count}/{asked.length}
                     </span>
                   </span>
                   <span className="sr-only">
-                    {th.title}, {t.answeredOf(count, th.questions.length)}
+                    {th.title}, {t.answeredOf(count, asked.length)}
                   </span>
                 </button>
               </li>
@@ -280,16 +308,19 @@ export function Questionnaire({ fabrics, lang }: { fabrics: FabricLite[]; lang: 
         <div className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-4 text-sm text-silver">
             <span className="eyebrow text-gold">{theme.title}</span>
-            <span>{t.questionOf(step + 1, QUESTION_COUNT)}</span>
+            <span>{t.questionOf(step + 1, total)}</span>
           </div>
-          <div className="h-1 bg-line" role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={QUESTION_COUNT} aria-valuenow={answered}>
-            <div className="h-1 bg-gold transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${(answered / QUESTION_COUNT) * 100}%` }} />
+          <div className="h-1 bg-line" role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}>
+            <div className="h-1 bg-gold transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${(answered / total) * 100}%` }} />
           </div>
           {number === 0 && <p className="text-lg text-silver">{theme.intro}</p>}
         </div>
 
         <fieldset key={question.id} className="flex flex-col gap-6 motion-safe:animate-[questionIn_.45s_cubic-bezier(.2,.7,.2,1)_both]">
-          <legend className="mb-6 font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.1]">{question.label}</legend>
+          <legend className="mb-6 font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.1]">
+            {question.label}
+            {question.hint && <span className="mt-3 block font-sans text-base leading-relaxed text-silver">{question.hint}</span>}
+          </legend>
           <div className="grid gap-3">
             {question.options.map((o, i) => {
               const on = value === o.id;
@@ -322,7 +353,10 @@ export function Questionnaire({ fabrics, lang }: { fabrics: FabricLite[]; lang: 
                   >
                     {on ? "✓" : String.fromCharCode(65 + i)}
                   </span>
-                  <span className="flex-1">{o.label}</span>
+                  <span className="flex flex-1 flex-col">
+                    {o.label}
+                    {o.detail && <span className="text-[15px] text-silver">{o.detail}</span>}
+                  </span>
                 </label>
               );
             })}

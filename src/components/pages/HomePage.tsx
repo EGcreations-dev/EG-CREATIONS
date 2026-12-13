@@ -79,7 +79,7 @@ const fr = {
   bespokeTitle: "Quatre étapes, deux rendez-vous",
   bespokeText:
     "Trente minutes pour dessiner le costume et prendre vos mesures, puis quinze minutes d'essayage. Le prix dépend uniquement du tissu choisi.",
-  bespokeLink: "Trouver ma coupe et mes tissus en 20 questions →",
+  bespokeLink: "Trouver ma coupe et mes tissus en une vingtaine de questions →",
   pricesLabel: "Tarifs et services",
   pricesTitle: "Tarifs du sur-mesure et des retouches",
   bespokeGrid: "Sur-mesure",
@@ -150,7 +150,7 @@ const en: typeof fr = {
   bespokeTitle: "Four steps, two appointments",
   bespokeText:
     "Thirty minutes to design the suit and take your measurements, then fifteen minutes for the fitting. The price depends only on the cloth you choose.",
-  bespokeLink: "Find your cut and cloths in 20 questions →",
+  bespokeLink: "Find your cut and cloths in around twenty questions →",
   pricesLabel: "Prices and services",
   pricesTitle: "Bespoke and alteration prices",
   bespokeGrid: "Bespoke",

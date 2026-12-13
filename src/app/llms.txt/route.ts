@@ -39,7 +39,7 @@ ${retouches.map((g) => `### ${g.title}\n\n${g.rows.map(line).join("\n")}`).join(
 ## Pages
 
 - [Accueil et prise de rendez-vous](${base}/) : la maison, les modèles, les tarifs, les avis clients
-- [Trouver mon costume](${base}/conseil) : questionnaire de vingt questions avec une proposition de coupe, de tissus et de finitions
+- [Trouver mon costume](${base}/conseil) : questionnaire d'une vingtaine de questions, qui s'adapte aux réponses, avec une proposition de coupe, de tissus et de finitions
 - [Mariage](${base}/mariage) : costume de mariage sur mesure et calendrier selon la date de la cérémonie
 - [Retouches](${base}/retouches) : grille des tarifs de l'atelier
 - [Conditions générales de vente](${base}/cgv)

@@ -22,7 +22,7 @@ const COPY = {
     homme: ["Homme", "Costume homme en 3D"],
     femme: ["Femme", "Tailleur pantalon femme en 3D"],
     create: "Créer mon costume",
-    guided: "Être guidé en 20 questions",
+    guided: "Être guidé par quelques questions",
   },
   en: {
     steps: (count: number) => [
@@ -41,7 +41,7 @@ const COPY = {
     homme: ["Men", "Men's suit in 3D"],
     femme: ["Women", "Women's trouser suit in 3D"],
     create: "Design my suit",
-    guided: "Be guided in 20 questions",
+    guided: "Be guided by a few questions",
   },
 };
 

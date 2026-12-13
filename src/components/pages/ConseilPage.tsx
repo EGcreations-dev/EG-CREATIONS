@@ -9,12 +9,12 @@ const META = {
   fr: {
     title: "Questionnaire conseil : trouvez votre costume",
     description:
-      "Vingt questions sur l'occasion, votre activité et vos goûts. Vous repartez avec une proposition de coupe, de tissus et de finitions, à affiner avec le tailleur.",
+      "Une vingtaine de questions qui s'adaptent à vos réponses : l'occasion, votre quotidien, vos goûts. Vous repartez avec une proposition de coupe, de tissus et de finitions, visible en 3D et à affiner avec le tailleur.",
   },
   en: {
     title: "Style questionnaire: find your suit",
     description:
-      "Twenty questions on the occasion, your work and your taste. You come away with a suggested cut, cloths and finishes, to refine with the tailor.",
+      "Around twenty questions that adapt to your answers: the occasion, your daily life, your taste. You come away with a suggested cut, cloths and finishes, shown in 3D and to refine with the tailor.",
   },
 } as const;
 
