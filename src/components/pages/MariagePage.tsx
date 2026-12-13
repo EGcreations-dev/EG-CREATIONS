@@ -4,6 +4,7 @@ import Link from "next/link";
 import { PageShell } from "@/components/site/PageShell";
 import { WeddingPlanner } from "@/components/site/WeddingPlanner";
 import { alternates, href, type Lang } from "@/lib/i18n";
+import { JsonLd, serviceJsonLd } from "@/lib/seo";
 
 const PHOTOS = ["/images/univers/mariage-veste-blanche.jpg", "/images/univers/costume-bleu-jardin.jpg", "/images/univers/veste-brodee-or.webp"];
 
@@ -74,6 +75,7 @@ export function MariagePage({ lang }: { lang: Lang }) {
   const c = COPY[lang];
   return (
     <PageShell lang={lang} eyebrow={c.eyebrow} title={c.title} intro={c.intro}>
+      <JsonLd data={serviceJsonLd(lang, "mariage")} />
       <section className="mx-auto grid max-w-[1200px] grid-cols-1 gap-3 px-6 py-20 sm:grid-cols-3 lg:py-28">
         {PHOTOS.map((src, i) => ({ src, alt: c.photos[i] })).map((p) => (
           <div key={p.src} className="relative aspect-[3/4]">

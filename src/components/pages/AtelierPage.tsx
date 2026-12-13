@@ -238,7 +238,7 @@ export async function AtelierPage({ lang, searchParams }: { lang: Lang; searchPa
   }
 
   return (
-    <div className="flex h-svh min-h-168 flex-col bg-night text-white lg:min-h-120">
+    <div className="flex h-svh min-h-120 flex-col bg-night text-white">
       <AtelierHeader customer={customer} current="atelier" lang={lang} />
       <main className="flex min-h-0 flex-1 flex-col">
         <h1 className="sr-only">{COPY[lang].heading}</h1>

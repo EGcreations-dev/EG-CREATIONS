@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import {
   BUTTON_CATEGORIES,
@@ -95,6 +95,7 @@ const fr = {
   reset: "Recommencer",
   zoomIn: "Agrandir",
   zoomOut: "Réduire",
+  zoomGroup: "Loupe",
   shuffle: "Surprenez-moi",
   copyLink: "Copier le lien de cette composition",
   copied: "Lien copié",
@@ -218,6 +219,7 @@ const en: typeof fr = {
   reset: "Start again",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
+  zoomGroup: "Zoom",
   shuffle: "Surprise me",
   copyLink: "Copy the link to this design",
   copied: "Link copied",
@@ -474,6 +476,9 @@ export function Configurator({
   const [tab, setTab] = useState<Tab>("tissu");
   const [zoom, setZoom] = useState(0);
   const [toolsOpen, setToolsOpen] = useState(false);
+  // Mobile : l'aperçu se réduit quand on fait défiler les options, pour leur laisser la place.
+  const [compact, setCompact] = useState(false);
+  useEffect(() => setCompact(false), [tab]);
   const [showFilters, setShowFilters] = useState(false);
   const [copied, setCopied] = useState(false);
   const [book, setBook] = useState("tous");
@@ -678,7 +683,7 @@ export function Configurator({
     <div className="flex min-h-0 flex-1 flex-col bg-paper text-ink lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(400px,0.95fr)] lg:grid-rows-[minmax(0,1fr)]">
       <section
         aria-label={t.preview}
-        className="relative flex h-[38svh] min-h-48 shrink-0 flex-col border-b border-rule text-ink lg:h-auto lg:min-h-0 lg:border-0"
+        className={`relative flex ${compact ? "h-[24svh] min-h-40" : "h-[38svh] min-h-48"} shrink-0 flex-col border-b border-rule text-ink transition-[height] duration-300 motion-reduce:transition-none lg:h-auto lg:min-h-0 lg:border-0`}
         style={{
           background:
             "radial-gradient(ellipse 70% 55% at 50% 42%, #fffef9 0%, #f7f3ec 48%, #eee8de 100%)",
@@ -692,7 +697,7 @@ export function Configurator({
               "radial-gradient(ellipse 55% 70% at 50% 55%, transparent 40%, rgba(23,33,43,0.06) 100%)",
           }}
         />
-        <div className="relative z-1 flex items-start justify-between gap-4 px-4 pt-3 lg:px-8 lg:pt-5">
+        <div className={`relative z-1 flex items-start justify-between gap-4 px-4 pt-3 lg:px-8 lg:pt-5 ${compact ? "max-lg:hidden" : ""}`}>
           <div className="min-w-0">
             <p className="eyebrow mb-1 text-slate">{t.composition}</p>
             <p className="truncate font-serif text-xl leading-tight lg:text-[1.85rem]">{fabric.name}</p>
@@ -779,6 +784,11 @@ export function Configurator({
               </button>
             ))}
           </div>
+          {/* Loupe sur mobile : sur grand écran, ces boutons sont dans la barre d'outils. */}
+          <div role="group" aria-label={t.zoomGroup} className="absolute right-3 bottom-8 z-2 flex flex-col border border-rule bg-paper/90 lg:hidden">
+            <Tool icon="zoomIn" label={t.zoomIn} onClick={() => setZoom((z) => z + 1)} disabled={zoom === ZOOMS.length - 1} />
+            <Tool icon="zoomOut" label={t.zoomOut} onClick={() => setZoom((z) => z - 1)} disabled={zoom === 0} />
+          </div>
           {inset && (
             <figure className="pointer-events-none absolute top-2 left-3 z-2 flex aspect-[5/7] h-[58%] max-h-80 flex-col overflow-hidden rounded-sm border border-rule bg-[#f7f3ec]/95 shadow-sm lg:left-6">
               <figcaption className="eyebrow px-2 pt-1.5 text-[10px] text-slate">{t.detail}</figcaption>
@@ -839,7 +849,15 @@ export function Configurator({
         </nav>
 
         <div className="flex min-h-0 flex-1 flex-col">
-          <section key={tab} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-2 scrollbar-thin sm:gap-5 lg:p-6">
+          <section
+            key={tab}
+            onScroll={(e) => {
+              const y = e.currentTarget.scrollTop;
+              if (y > 40 && !compact) setCompact(true);
+              else if (y < 8 && compact) setCompact(false);
+            }}
+            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-2 scrollbar-thin sm:gap-5 lg:p-6"
+          >
             {tab === "perso" && (
               <>
                 <h2 className="text-3xl">{t.yourFigure}</h2>
@@ -1475,7 +1493,7 @@ export function Configurator({
             className="flex shrink-0 flex-col gap-2 border-t border-gold bg-ink px-4 py-2.5 lg:gap-3 lg:px-6 lg:py-4"
           >
             <div className="flex items-baseline justify-between gap-4">
-              <p className="line-clamp-2 min-w-0 text-[15px] leading-snug text-silver">{summary}</p>
+              <p className="line-clamp-1 min-w-0 text-[15px] leading-snug text-silver lg:line-clamp-2">{summary}</p>
               <p className="shrink-0 font-serif text-xl text-white">{price}</p>
             </div>
             <div className="flex gap-3">

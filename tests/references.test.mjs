@@ -24,7 +24,7 @@ const REFERENCE_PATTERN = /\b(LT\d{2,3}-\d{3}|SS\d{2}-\d{2}|NJS\d+|CZJ\d+|NKM\d+
 const FRENCH_PAGES = ["/", "/conseil", "/atelier", "/mon-espace", "/mariage", "/retouches", "/cgv", "/confidentialite", "/mentions-legales"];
 /** Le site anglais reprend chaque page sous /en. */
 const PAGES = [...FRENCH_PAGES, ...FRENCH_PAGES.map((p) => (p === "/" ? "/en" : `/en${p}`))];
-const FEEDS = ["/robots.txt", "/sitemap.xml"];
+const FEEDS = ["/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"];
 
 const db = new PrismaClient();
 /** Réponses publiques lues : adresse, statut, texte. */

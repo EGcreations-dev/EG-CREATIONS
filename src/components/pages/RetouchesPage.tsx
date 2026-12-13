@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { PageShell } from "@/components/site/PageShell";
 import { getPrices } from "@/lib/vitrine";
+import { JsonLd, serviceJsonLd } from "@/lib/seo";
 import { alternates, href, type Lang } from "@/lib/i18n";
 import { localizePrices } from "@/lib/site-en";
 
@@ -52,6 +53,7 @@ export async function RetouchesPage({ lang }: { lang: Lang }) {
   const { retouches: tarifsRetouches } = localizePrices(await getPrices(), lang);
   return (
     <PageShell lang={lang} eyebrow={c.eyebrow} title={c.title} intro={c.intro}>
+      <JsonLd data={serviceJsonLd(lang, "retouches", tarifsRetouches.flatMap((g) => g.rows))} />
       <section className="mx-auto grid max-w-[1200px] gap-16 px-6 py-20 lg:grid-cols-2 lg:py-28">
         {tarifsRetouches.map((group) => (
           <div key={group.title} className="flex flex-col gap-6">

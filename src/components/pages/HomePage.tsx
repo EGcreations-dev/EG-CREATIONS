@@ -12,13 +12,13 @@ import styles from "@/components/site/Home.module.css";
 import { db } from "@/lib/db";
 import { getCustomer } from "@/lib/auth0";
 import { isoDay } from "@/lib/format";
-import { appBaseUrl } from "@/lib/stripe";
 import { getReviews, type Review } from "@/lib/reviews";
 import { site } from "@/lib/site";
 import { getModels, getPrices } from "@/lib/vitrine";
 import { alternates, href, LOCALE, type Lang } from "@/lib/i18n";
 import { hours, localizeModels, localizePrices, REVIEW_TAGS_EN } from "@/lib/site-en";
 import { localizedCreations } from "@/lib/creation-i18n";
+import { businessJsonLd, JsonLd } from "@/lib/seo";
 
 const ICONS = {
   metier: "M6 3h12l4 6-10 12L2 9l4-6ZM2 9h20M9 3 7 9l5 12 5-12-2-6",
@@ -66,7 +66,6 @@ const fr = {
     },
   ],
   googleReview: "Avis Google",
-  jsonLdDescription: "Tailleur et retoucheur : costumes, smokings et chemises sur mesure pour hommes et femmes.",
   heroTitle: <>L’élégance<br />ne s’improvise pas.<br /><em>Elle se mesure.</em></>,
   heroText: "Depuis 40 ans, des costumes, smokings et chemises taillés pour vous, à Paris ou à domicile.",
   book: "Prendre rendez-vous",
@@ -138,7 +137,6 @@ const en: typeof fr = {
     },
   ],
   googleReview: "Google review",
-  jsonLdDescription: "Tailor and alterations: bespoke suits, dinner suits and shirts for men and women.",
   heroTitle: <>Elegance<br />is never improvised.<br /><em>It is measured.</em></>,
   heroText: "For 40 years, suits, dinner suits and shirts cut for you, in Paris or in your own home.",
   book: "Book an appointment",
@@ -253,28 +251,9 @@ export async function HomePage({ lang, searchParams }: { lang: Lang; searchParam
   }
   const model = models.find((m) => m.slug === params.modele)?.name;
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "ClothingStore",
-    name: site.name,
-    description: c.jsonLdDescription,
-    url: appBaseUrl() + (lang === "en" ? "/en" : ""),
-    telephone: "+33698291858",
-    email: site.email,
-    image: `${appBaseUrl()}/images/univers/marie-costume-rouille.jpg`,
-    address: { "@type": "PostalAddress", streetAddress: site.street, postalCode: site.postalCode, addressLocality: site.city, addressCountry: "FR" },
-    openingHoursSpecification: {
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-      opens: "08:00",
-      closes: "19:00",
-    },
-    sameAs: [site.instagram, site.facebook],
-  };
-
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={businessJsonLd(lang, allPrices)} />
       <HomeHeader lang={lang} />
       <main id="contenu">
         {/* Ouverture */}
