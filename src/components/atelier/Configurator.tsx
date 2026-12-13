@@ -1490,10 +1490,11 @@ export function Configurator({
 
           <section
             aria-label={t.yourSuit}
-            className="flex shrink-0 flex-col gap-2 border-t border-gold bg-ink px-4 py-2.5 lg:gap-3 lg:px-6 lg:py-4"
+            className="flex shrink-0 flex-col gap-2 border-t border-gold bg-ink px-3 py-2 lg:gap-3 lg:px-6 lg:py-4"
           >
-            <div className="flex items-baseline justify-between gap-4">
-              <p className="line-clamp-1 min-w-0 text-[15px] leading-snug text-silver lg:line-clamp-2">{summary}</p>
+            {/* Sur téléphone, seuls les boutons restent : le résumé est déjà en haut de l'aperçu. */}
+            <div className="flex items-baseline justify-between gap-4 max-lg:hidden">
+              <p className="line-clamp-2 min-w-0 text-[15px] leading-snug text-silver">{summary}</p>
               <p className="shrink-0 font-serif text-xl text-white">{price}</p>
             </div>
             <div className="flex gap-3">
