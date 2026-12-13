@@ -123,7 +123,7 @@ export type StyleCategory = keyof typeof STYLE_CATEGORIES;
 
 /** Dessins de revers connus de l'aperçu du costume. */
 export const LAPEL_SHAPES = { crante: "Cranté", pointe: "En pointe", chale: "Châle" } as const;
-/** Dessins de gilet : fermeture, encolure, nombre de boutons. */
+/** Dessins de gilet : fermeture, encolure, nombre de boutons, puis variante (fermeture décalée, revers). */
 export const VEST_SHAPES = {
   "droit-v-4": "Droit, encolure en V, 4 boutons",
   "droit-v-5": "Droit, encolure en V, 5 boutons",
@@ -131,6 +131,9 @@ export const VEST_SHAPES = {
   "croise-v-6": "Croisé, encolure en V, 6 boutons",
   "croise-v-8": "Croisé, encolure en V, 8 boutons",
   "croise-u-6": "Croisé, encolure en U, 6 boutons",
+  "croise-v-6-asym": "Croisé, fermeture décalée, 6 boutons",
+  "croise-v-6-crante": "Croisé, revers cranté, 6 boutons",
+  "croise-v-6-pointe": "Croisé, revers en pointe, 6 boutons",
 } as const;
 
 export const FABRIC_FAMILIES = {
@@ -283,6 +286,9 @@ export const VEST_SHAPES_EN: Record<keyof typeof VEST_SHAPES, string> = {
   "croise-v-6": "Double-breasted, V neck, 6 buttons",
   "croise-v-8": "Double-breasted, V neck, 8 buttons",
   "croise-u-6": "Double-breasted, U neck, 6 buttons",
+  "croise-v-6-asym": "Double-breasted, offset fastening, 6 buttons",
+  "croise-v-6-crante": "Double-breasted, notch lapels, 6 buttons",
+  "croise-v-6-pointe": "Double-breasted, peak lapels, 6 buttons",
 };
 
 export const FABRIC_FAMILIES_EN: Record<FabricFamily, string> = {

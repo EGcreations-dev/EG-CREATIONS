@@ -19,9 +19,8 @@ const COPY = {
     fitting: (d: Date) => `Essayage prévu ${longDate(d)} à ${hour(d)}.`,
     toConfirm: "Prix à confirmer avec l'atelier",
     settled: "Commande réglée",
-    balance: (paid: string, left: string) => `Déjà réglé : ${paid}. Reste à régler : ${left}`,
+    balance: (paid: string, total: string, left: string) => `${paid} réglés sur ${total}. Reste à régler : ${left}`,
     money: (cents: number) => euros(cents),
-    deposit: "Régler l'acompte en ligne" as string | null,
     bookFitting: "Réserver l'essayage",
   },
   en: {
@@ -40,11 +39,9 @@ const COPY = {
     },
     toConfirm: "Price to be confirmed with the workshop",
     settled: "Order settled",
-    balance: (paid: string, left: string) => `Settled so far: ${paid}. Balance: ${left}`,
+    balance: (paid: string, total: string, left: string) => `${paid} paid of ${total}. Balance due: ${left}`,
     money: (cents: number) =>
       new Intl.NumberFormat(LOCALE.en, { style: "currency", currency: "EUR", maximumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100),
-    // Pas de paiement en ligne proposé sur le site anglais : le lien de paiement reste réservé au français.
-    deposit: null,
     bookFitting: "Book the fitting",
   },
 };
@@ -59,7 +56,6 @@ export type TrackedOrder = {
   priceCents: number | null;
   depositCents: number | null;
   paidCents: number;
-  stripeUrl: string | null;
 };
 
 /** Suivi d'une commande dans l'espace client : où en est la pièce, l'essayage, ce qu'il reste à régler. */
@@ -67,20 +63,39 @@ export function OrderTracking({ order, lang }: { order: TrackedOrder; lang: Lang
   const c = COPY[lang];
   const current = Math.max(0, STEPS.indexOf(order.step as OrderStep));
   const step = c.steps[STEPS[current]];
+  const done = STEPS[current] === "livre";
   const remaining = order.priceCents == null ? null : Math.max(0, order.priceCents - order.paidCents);
-  const depositDue = order.depositCents != null && order.paidCents < order.depositCents;
+  const paidShare = order.priceCents ? Math.min(1, order.paidCents / order.priceCents) : 0;
+  const fitting = order.fittingAt && current <= STEPS.indexOf("essayage") ? order.fittingAt : null;
 
   return (
-    <li className="flex flex-col gap-5 border border-line bg-ink p-4 lg:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-2xl break-words lg:text-[28px]">{order.piece}</h3>
-        <p className="text-[15px] text-silver">{order.fabricLabel}</p>
+    <li className="flex flex-col gap-6 border border-line bg-ink p-5 lg:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h3 className="text-2xl break-words lg:text-[28px]">{order.piece}</h3>
+          <p className="mt-1 text-[15px] text-silver">{order.fabricLabel}</p>
+        </div>
+        <p className={`border px-3 py-1 text-[13px] tracking-wide ${done ? "border-line text-silver" : "border-gold text-gold"}`}>{step.label}</p>
       </div>
 
-      <ol className="grid grid-cols-5 gap-1.5" aria-label={c.progress(step.label, current + 1, STEPS.length)}>
+      {/* Frise : une pastille par étape, reliées par un filet ; la ligne dorée avance avec la commande. */}
+      <ol className="relative grid grid-cols-5" aria-label={c.progress(step.label, current + 1, STEPS.length)}>
+        <span aria-hidden="true" className="absolute top-3.5 right-[10%] left-[10%] h-px bg-line" />
+        <span
+          aria-hidden="true"
+          className="absolute top-3.5 left-[10%] h-px bg-gold transition-[width] duration-500"
+          style={{ width: `${(current / (STEPS.length - 1)) * 80}%` }}
+        />
         {STEPS.map((id, i) => (
-          <li key={id} aria-current={i === current ? "step" : undefined} className="flex flex-col gap-2">
-            <span aria-hidden="true" className={`h-1 ${i <= current ? "bg-gold" : "bg-line"}`} />
+          <li key={id} aria-current={i === current ? "step" : undefined} className="relative flex flex-col items-center gap-2 text-center">
+            <span
+              aria-hidden="true"
+              className={`grid size-7 place-items-center rounded-full border text-[12px] ${
+                i < current ? "border-gold bg-gold text-ink" : i === current ? "border-gold bg-night text-gold ring-4 ring-gold/20" : "border-line bg-night text-silver"
+              }`}
+            >
+              {i < current ? "✓" : i + 1}
+            </span>
             <span className={`text-[13px] leading-tight max-sm:sr-only ${i === current ? "font-medium text-gold" : i < current ? "text-white" : "text-silver"}`}>
               {c.steps[id].label}
             </span>
@@ -88,27 +103,29 @@ export function OrderTracking({ order, lang }: { order: TrackedOrder; lang: Lang
         ))}
       </ol>
 
-      <div className="flex flex-col gap-1">
-        <p className="eyebrow text-gold">{step.label}</p>
+      <div className="flex flex-col gap-1.5 bg-panel/60 p-4">
         <p className="text-[17px] leading-normal">{step.text}</p>
-        {order.fittingAt && current <= STEPS.indexOf("essayage") ? (
-          <p className="text-[17px]">{c.fitting(order.fittingAt)}</p>
-        ) : null}
+        {fitting && (
+          <p className="text-[17px] text-gold">{c.fitting(fitting)}</p>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-4 text-[15px] text-silver">
-        <p>
-          {remaining == null
-            ? c.toConfirm
-            : remaining === 0
-              ? c.settled
-              : c.balance(c.money(order.paidCents), c.money(remaining))}
-        </p>
-        {depositDue && order.stripeUrl && c.deposit ? (
-          <a href={order.stripeUrl} className="btn btn-gold">
-            {c.deposit}
-          </a>
-        ) : STEPS[current] === "essayage" && !order.fittingAt ? (
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-56 flex-1 flex-col gap-2">
+          <p className="text-[15px] text-silver">
+            {remaining == null
+              ? c.toConfirm
+              : remaining === 0
+                ? c.settled
+                : c.balance(c.money(order.paidCents), c.money(order.priceCents!), c.money(remaining))}
+          </p>
+          {remaining != null && (
+            <span aria-hidden="true" className="block h-1 max-w-sm bg-line">
+              <span className="block h-full bg-gold" style={{ width: `${paidShare * 100}%` }} />
+            </span>
+          )}
+        </div>
+        {STEPS[current] === "essayage" && !order.fittingAt ? (
           <Link href={href(lang, "/#rdv")} className="btn btn-gold">
             {c.bookFitting}
           </Link>

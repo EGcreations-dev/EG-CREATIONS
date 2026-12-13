@@ -8,7 +8,6 @@ const link = "py-3 text-gold underline underline-offset-4 hover:text-white";
 
 const COPY = {
   fr: {
-    creations: "Mes créations",
     atelier: "Atelier de création",
     back: "Retour au site",
     logout: "Se déconnecter",
@@ -17,7 +16,6 @@ const COPY = {
     homeLabel: "E-G Création, accueil",
   },
   en: {
-    creations: "My designs",
     atelier: "Design studio",
     back: "Back to the site",
     logout: "Sign out",
@@ -34,7 +32,7 @@ export function AtelierHeader({ customer, current, lang }: { customer: Customer;
     <>
       <span className="max-w-64 truncate py-2 text-silver">{customer.name}</span>
       <Link href={href(lang, current === "atelier" ? "/mon-espace" : "/atelier")} className={link}>
-        {current === "atelier" ? c.creations : c.atelier}
+        {current === "atelier" ? c.space : c.atelier}
       </Link>
       <Link href={href(lang, "/")} className={link}>{c.back}</Link>
       {!customer.demo && <a href="/auth/logout" className={link}>{c.logout}</a>}
@@ -47,7 +45,7 @@ export function AtelierHeader({ customer, current, lang }: { customer: Customer;
         <Logo className="h-9" lang={lang} />
       </Link>
       <p className="eyebrow hidden text-silver sm:block">
-        {current === "atelier" ? c.atelier : c.creations}
+        {current === "atelier" ? c.atelier : c.space}
       </p>
       <nav aria-label={c.navLabel} className="hidden items-center gap-x-6 text-base lg:flex">
         {links}
