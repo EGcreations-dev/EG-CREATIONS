@@ -2,6 +2,9 @@
   "name": "egcreation",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "modele:inspecter": "node scripts/inspecter-modele.mjs",
     "modele:optimiser": "gltf-transform optimize --compress meshopt --texture-compress webp --texture-size 1024 --simplify false --join false --palette false --prune-attributes false",

@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Rappels de la veille. Appelée chaque jour par Vercel Cron (voir vercel.json), qui joint
+ * Rappels de la veille. Appelée chaque jour par Vercel Cron (vercel.json) ou Clever Cloud (clevercloud/cron.json), qui joint
  * « Authorization: Bearer CRON_SECRET ». Sans ce secret, la route refuse tout le monde.
  */
 export async function GET(request: Request) {
