@@ -631,7 +631,7 @@ function VestButtons({ root, targets, shape, color, deps }: { root: THREE.Object
     const first = top - 0.025;
     const last = box.min.y + 0.075;
     // Fermeture décalée : les deux rangées glissent vers un côté.
-    const columns = variant === "asym" ? [0.02, 0.08] : croise ? [-0.03, 0.03] : [0];
+    const columns = variant === "asym" ? [0.035, 0.09] : croise ? [-0.03, 0.03] : [0];
     const out: { position: THREE.Vector3; normal: THREE.Vector3 }[] = [];
     for (let r = 0; r < rows; r++) {
       const y = rows === 1 ? first : first + ((last - first) * r) / (rows - 1);
@@ -756,6 +756,16 @@ function vestOpening(meshes: THREE.Mesh[]) {
     edge[side][s] = Math.min(edge[side][s], Math.abs(pts[i]));
   }
   for (const side of [-1, 1]) for (let s = 1; s < count; s++) if (edge[side][s] === Infinity) edge[side][s] = edge[side][s - 1];
+  // Sommets épars : une tranche sans sommet près du bord paraît plus large. Enveloppe basse sur 2 cm, puis moyenne
+  // glissante : un bord continu, sans dents de scie.
+  for (const side of [-1, 1]) {
+    const raw = edge[side];
+    const low = raw.map((_, s) => Math.min(...raw.slice(Math.max(0, s - 2), s + 3)));
+    edge[side] = low.map((_, s) => {
+      const win = low.slice(Math.max(0, s - 2), s + 3).filter(Number.isFinite);
+      return win.length ? win.reduce((t, x) => t + x, 0) / win.length : Infinity;
+    });
+  }
   // Fond du V : la plus haute tranche où le drap passe encore au milieu du devant (des deux côtés à moins de 1,2 cm).
   let bottom = 0;
   for (let s = 0; s < count; s++) if (Math.min(edge[-1][s], edge[1][s]) < 0.012) bottom = s;
@@ -839,47 +849,76 @@ function VestLapels({ targets, kind, map, color, width }: { targets: THREE.Mesh[
       ray.set(new THREE.Vector3(x, y, open.zMid + 2), front);
       return ray.intersectObjects(targets, false).find((h) => h.point.z > open.zMid)?.point.z;
     };
-    const y0 = open.yBottom + 0.03;
-    const y1 = open.yMax - 0.045;
+    const y0 = open.yBottom + 0.008;
+    // Le revers s'arrête avant que la bretelle du gilet ne se rétrécisse vers l'épaule.
+    const y1 = open.yMax - 0.08;
     const ROWS = 28;
     const COLS = 6;
-    const W = 0.04;
+    const W = 0.036;
+    const widthAt = (u: number) => {
+      let w = W * Math.min(1, u / 0.45) ** 0.8;
+      if (kind === "crante") {
+        if (u > 0.8 && u <= 0.88) w *= 0.45;
+        else if (u > 0.88) w *= 0.7;
+      } else if (u > 0.82) {
+        w *= 1 + (u - 0.82) * 1.4;
+      }
+      return w;
+    };
+    const liftOf = (u: number, c: number) => (kind === "pointe" && u > 0.85 ? 0.016 * ((u - 0.85) / 0.15) * c ** 2 : 0);
     return [-1, 1].flatMap((side) => {
+      // Part de la largeur qui reste sur le drap, rangée par rangée, puis lissée : pas de dents de scie.
+      const rawReach = Array.from({ length: ROWS + 1 }, (_, j) => {
+        const u = j / ROWS;
+        const y = y0 + (y1 - y0) * u;
+        const edge = open.at(side, y);
+        let r = 1;
+        while (r > 0.1 && surface(side * (edge + r * widthAt(u)), y + liftOf(u, r)) === undefined) r -= 0.05;
+        return r;
+      });
+      const reachAt = rawReach.map((_, j) => Math.min(...rawReach.slice(Math.max(0, j - 2), j + 3)));
       const pos: number[] = [];
       const uv: number[] = [];
       const uv1: number[] = [];
-      let lastZ: number | undefined;
+      let along = 0;
+      let prev: [number, number] | null = null;
+      // Une colonne de plus : l'épaisseur du bord, qui retombe sur le drap et dessine une ombre.
+      const STRIDE = COLS + 2;
       for (let j = 0; j <= ROWS; j++) {
         const u = j / ROWS;
         const y = y0 + (y1 - y0) * u;
         const edge = open.at(side, y);
-        // Largeur : nulle au fond du V, pleine aux deux tiers ; cran (creux puis col) ou pointe en haut.
-        let w = W * Math.min(1, u / 0.6) ** 0.8;
-        let lift = 0;
-        if (kind === "crante") {
-          if (u > 0.8 && u <= 0.88) w *= 0.45;
-          else if (u > 0.88) w *= 0.7;
-        } else if (u > 0.82) {
-          w *= 1 + (u - 0.82) * 1.4;
-        }
-        for (let i = 0; i <= COLS; i++) {
-          const c = i / COLS;
-          if (kind === "pointe" && u > 0.85) lift = 0.03 * ((u - 0.85) / 0.15) * c ** 2;
+        if (prev) along += Math.hypot(edge - prev[0], y - prev[1]);
+        prev = [edge, y];
+        // Largeur : nulle au fond du V, pleine aux deux tiers ; cran (creux puis col) ou pointe en haut ; jamais
+        // au-delà du drap.
+        const w = widthAt(u) * reachAt[j];
+        const liftAt = (c: number) => liftOf(u, c);
+        // Hauteur du drap sous chaque colonne, mesurée 3 mm à l'intérieur du bord (pile sur le bord, le rayon
+        // passe à côté) ; une mesure manquée reprend celle de la voisine.
+        const zs = Array.from({ length: COLS + 1 }, (_, i) => surface(side * (edge + Math.max(0.003, (i / COLS) * w)), y + liftAt(i / COLS)));
+        const known = zs.find((v) => v !== undefined) ?? open.zMid;
+        for (let i = 0; i <= COLS; i++) zs[i] ??= i > 0 && zs[i - 1] !== undefined ? zs[i - 1] : known;
+        for (let i = 0; i <= COLS + 1; i++) {
+          const c = Math.min(1, i / COLS);
+          const lift = liftAt(c);
           const x = side * (edge + c * w);
-          const z = surface(x, y + lift) ?? lastZ ?? open.zMid;
-          if (i === 0) lastZ = z;
-          // Bord roulé : le revers se décolle un peu plus côté encolure.
-          pos.push(x, y + lift, z + 0.0025 + 0.002 * (1 - c));
+          const z = zs[Math.min(i, COLS)]!;
+          const wall = i === COLS + 1;
+          // Bord roulé : le revers se décolle un peu plus côté encolure ; la dernière colonne retombe sur le drap.
+          const off = wall ? 0.0006 : 0.0045 + 0.0025 * (1 - c);
+          pos.push(x + (wall ? side * 0.0012 : 0), y + lift, z + off);
           uv.push(c, u);
-          uv1.push(c * w, y + lift);
+          // Fil du revers parallèle à son bord : les rayures y courent en biais, à l'inverse du devant.
+          uv1.push(c * w, along);
         }
       }
       const index: number[] = [];
       for (let j = 0; j < ROWS; j++) {
-        for (let i = 0; i < COLS; i++) {
-          const a = j * (COLS + 1) + i;
-          if (side > 0) index.push(a, a + 1, a + COLS + 1, a + 1, a + COLS + 2, a + COLS + 1);
-          else index.push(a, a + COLS + 1, a + 1, a + 1, a + COLS + 1, a + COLS + 2);
+        for (let i = 0; i <= COLS; i++) {
+          const a = j * STRIDE + i;
+          if (side > 0) index.push(a, a + 1, a + STRIDE, a + 1, a + STRIDE + 1, a + STRIDE);
+          else index.push(a, a + STRIDE, a + 1, a + 1, a + STRIDE, a + STRIDE + 1);
         }
       }
       const g = new THREE.BufferGeometry();
