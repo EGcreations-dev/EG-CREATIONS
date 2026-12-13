@@ -621,7 +621,7 @@ function VestButtons({ root, targets, shape, color, deps }: { root: THREE.Object
       ray.set(new THREE.Vector3(x, y, box.max.z + 1), front);
       return ray.intersectObjects(targets, false).find((h) => h.point.z > zMid);
     };
-    const [close, , n] = shape.split("-");
+    const [close, , n, variant] = shape.split("-");
     const croise = close === "croise";
     const total = Number(n) || 5;
     const rows = croise ? Math.ceil(total / 2) : total;
@@ -630,7 +630,8 @@ function VestButtons({ root, targets, shape, color, deps }: { root: THREE.Object
     while (top > box.min.y && !hitAt(0, top)) top -= 0.005;
     const first = top - 0.025;
     const last = box.min.y + 0.075;
-    const columns = croise ? [-0.03, 0.03] : [0];
+    // Fermeture décalée : les deux rangées glissent vers un côté.
+    const columns = variant === "asym" ? [0.02, 0.08] : croise ? [-0.03, 0.03] : [0];
     const out: { position: THREE.Vector3; normal: THREE.Vector3 }[] = [];
     for (let r = 0; r < rows; r++) {
       const y = rows === 1 ? first : first + ((last - first) * r) / (rows - 1);
@@ -716,6 +717,188 @@ function ShirtButtons({ root, targets, covers, knot, buttonDown, color, deps }: 
         <mesh key={i} geometry={geometry} position={s.position} scale={s.size} quaternion={new THREE.Quaternion().setFromUnitVectors(up, s.normal)}>
           <meshPhysicalMaterial color={color} roughness={0.3} clearcoat={0.8} clearcoatRoughness={0.25} sheen={0.4} />
         </mesh>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Bord de l'encolure du gilet, mesuré sur ses sommets (scène, mètres) : pour chaque tranche de 5 mm, l'écart au
+ * milieu du devant du premier point de drap, de chaque côté. Sert à l'encolure en U et aux revers du gilet.
+ */
+function vestOpening(meshes: THREE.Mesh[]) {
+  const v = new THREE.Vector3();
+  const pts: number[] = [];
+  for (const m of meshes) {
+    m.updateMatrixWorld(true);
+    const pos = m.geometry.getAttribute("position");
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      pts.push(v.x, v.y, v.z);
+    }
+  }
+  if (!pts.length) return null;
+  let [zMin, zMax, yMin, yMax] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let i = 0; i < pts.length; i += 3) {
+    zMin = Math.min(zMin, pts[i + 2]);
+    zMax = Math.max(zMax, pts[i + 2]);
+    yMin = Math.min(yMin, pts[i + 1]);
+    yMax = Math.max(yMax, pts[i + 1]);
+  }
+  const zMid = (zMin + zMax) / 2;
+  const STEP = 0.005;
+  const count = Math.ceil((yMax - yMin) / STEP) + 1;
+  const edge = { [-1]: new Float32Array(count).fill(Infinity), [1]: new Float32Array(count).fill(Infinity) } as Record<number, Float32Array>;
+  for (let i = 0; i < pts.length; i += 3) {
+    if (pts[i + 2] < zMid) continue;
+    const s = Math.floor((pts[i + 1] - yMin) / STEP);
+    const side = pts[i] < 0 ? -1 : 1;
+    edge[side][s] = Math.min(edge[side][s], Math.abs(pts[i]));
+  }
+  for (const side of [-1, 1]) for (let s = 1; s < count; s++) if (edge[side][s] === Infinity) edge[side][s] = edge[side][s - 1];
+  // Fond du V : la plus haute tranche où le drap passe encore au milieu du devant (des deux côtés à moins de 1,2 cm).
+  let bottom = 0;
+  for (let s = 0; s < count; s++) if (Math.min(edge[-1][s], edge[1][s]) < 0.012) bottom = s;
+  const at = (side: number, y: number) => {
+    const s = Math.min(count - 1, Math.max(0, Math.floor((y - yMin) / STEP)));
+    return edge[side][s];
+  };
+  return { zMid, yMin, yMax, yBottom: yMin + (bottom + 1) * STEP, at };
+}
+
+/**
+ * Encolure en U : le bord du V s'arrondit et s'écarte (fond rond, plus creux de 5 cm). Seule une bande
+ * de 7 cm le long du bord se resserre ; derrière, la chemise comble l'ouverture. Calculé en mètres de la scène,
+ * posé dans le repère de chaque pièce.
+ */
+function vestNeckShaper(meshes: THREE.Mesh[]) {
+  const items = meshes.map((mesh) => {
+    const geometry = mesh.geometry.clone();
+    const q = geometry.getAttribute("position");
+    const floats = new Float32Array(q.count * 3);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < q.count; i++) v.fromBufferAttribute(q, i).toArray(floats, i * 3);
+    const pos = new THREE.BufferAttribute(floats, 3);
+    geometry.setAttribute("position", pos);
+    return { mesh, geometry, pos, original: Float32Array.from(floats) };
+  });
+  function shape(u: boolean) {
+    // Encolure d'origine remise en place avant de la mesurer.
+    for (const it of items) {
+      if (it.mesh.geometry !== it.geometry) it.mesh.geometry = it.geometry;
+      (it.pos.array as Float32Array).set(it.original);
+    }
+    const open = u ? vestOpening(items.map((it) => it.mesh)) : null;
+    const v = new THREE.Vector3();
+    for (const it of items) {
+      const arr = it.pos.array as Float32Array;
+      if (open) {
+        const world = it.mesh.matrixWorld;
+        const back = world.clone().invert();
+        const top = open.yMax - 0.02;
+        const deep = open.yBottom - 0.05;
+        for (let i = 0; i < it.pos.count; i++) {
+          v.fromArray(it.original, i * 3).applyMatrix4(world);
+          if (v.z < open.zMid || v.y < deep || v.y > open.yMax) continue;
+          const side = v.x < 0 ? -1 : 1;
+          const inner = v.y > open.yBottom ? open.at(side, v.y) : 0;
+          const reach = open.at(side, top);
+          const t = Math.min(1, Math.max(0, (v.y - deep) / (top - deep)));
+          // Fond arrondi, flancs presque droits, ouverture un peu plus large que le V à mi-hauteur.
+          const goal = reach * t ** 0.38 * (1 + 0.12 * Math.sin(Math.PI * t));
+          // Raccord en douceur sous l'épaule : rien ne bouge sur les 2 derniers centimètres.
+          const fade = 1 - Math.min(1, Math.max(0, (v.y - top) / 0.02));
+          const lim = inner + 0.07;
+          const a = Math.abs(v.x);
+          if (goal <= inner || a >= lim) continue;
+          const na = goal + (Math.max(a, inner) - inner) * ((lim - goal) / (lim - inner));
+          v.x = side * (a + (na - a) * fade);
+          v.applyMatrix4(back);
+          v.toArray(arr, i * 3);
+        }
+      }
+      it.pos.needsUpdate = true;
+      it.geometry.computeBoundingSphere();
+      it.geometry.computeBoundingBox();
+    }
+  }
+  return { shape };
+}
+
+/**
+ * Revers du gilet (cranté ou en pointe) : une bande de drap posée le long du bord du V, qui s'élargit vers le haut ;
+ * le cranté s'interrompt par un cran, la pointe remonte vers l'épaule. Grille projetée sur le drap du gilet.
+ */
+function VestLapels({ targets, kind, map, color, width }: { targets: THREE.Mesh[]; kind: "crante" | "pointe"; map: THREE.Texture; color: string; width: number }) {
+  const geometries = useMemo(() => {
+    const open = vestOpening(targets);
+    if (!open) return [];
+    const ray = new THREE.Raycaster();
+    const front = new THREE.Vector3(0, 0, -1);
+    const surface = (x: number, y: number) => {
+      ray.set(new THREE.Vector3(x, y, open.zMid + 2), front);
+      return ray.intersectObjects(targets, false).find((h) => h.point.z > open.zMid)?.point.z;
+    };
+    const y0 = open.yBottom + 0.03;
+    const y1 = open.yMax - 0.045;
+    const ROWS = 28;
+    const COLS = 6;
+    const W = 0.04;
+    return [-1, 1].flatMap((side) => {
+      const pos: number[] = [];
+      const uv: number[] = [];
+      const uv1: number[] = [];
+      let lastZ: number | undefined;
+      for (let j = 0; j <= ROWS; j++) {
+        const u = j / ROWS;
+        const y = y0 + (y1 - y0) * u;
+        const edge = open.at(side, y);
+        // Largeur : nulle au fond du V, pleine aux deux tiers ; cran (creux puis col) ou pointe en haut.
+        let w = W * Math.min(1, u / 0.6) ** 0.8;
+        let lift = 0;
+        if (kind === "crante") {
+          if (u > 0.8 && u <= 0.88) w *= 0.45;
+          else if (u > 0.88) w *= 0.7;
+        } else if (u > 0.82) {
+          w *= 1 + (u - 0.82) * 1.4;
+        }
+        for (let i = 0; i <= COLS; i++) {
+          const c = i / COLS;
+          if (kind === "pointe" && u > 0.85) lift = 0.03 * ((u - 0.85) / 0.15) * c ** 2;
+          const x = side * (edge + c * w);
+          const z = surface(x, y + lift) ?? lastZ ?? open.zMid;
+          if (i === 0) lastZ = z;
+          // Bord roulé : le revers se décolle un peu plus côté encolure.
+          pos.push(x, y + lift, z + 0.0025 + 0.002 * (1 - c));
+          uv.push(c, u);
+          uv1.push(c * w, y + lift);
+        }
+      }
+      const index: number[] = [];
+      for (let j = 0; j < ROWS; j++) {
+        for (let i = 0; i < COLS; i++) {
+          const a = j * (COLS + 1) + i;
+          if (side > 0) index.push(a, a + 1, a + COLS + 1, a + 1, a + COLS + 2, a + COLS + 1);
+          else index.push(a, a + COLS + 1, a + 1, a + 1, a + COLS + 1, a + COLS + 2);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute("uv1", new THREE.Float32BufferAttribute(uv1, 2));
+      g.setIndex(index);
+      g.computeVertexNormals();
+      return [g];
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targets, kind, width]);
+  useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
+  const material = useMemo(() => wool(map, color), [map, color]);
+  useEffect(() => () => material.dispose(), [material]);
+  return (
+    <>
+      {geometries.map((g, i) => (
+        <mesh key={i} geometry={g} material={material} castShadow receiveShadow />
       ))}
     </>
   );
@@ -940,6 +1123,14 @@ function Suit({ model, config, fabric, trouserFabric, hasVest, lapel, lapelMinCm
   // Gilet : boutons posés selon le modèle choisi (fermeture droite ou croisée, nombre de boutons).
   const vestCloth = useMemo(() => meshes.filter((m) => m.part === "gilet").map((m) => m.mesh), [meshes]);
   const vestShape = hasVest ? (vestStyle?.shape ?? "") : "";
+  const [, vestNeck, , vestVariant] = vestShape.split("-");
+  const vestNeckShape = useMemo(() => vestNeckShaper(vestCloth), [vestCloth]);
+  // Posée pendant le rendu : les boutons du gilet, placés juste après, cherchent le fond de la nouvelle encolure.
+  const vestNeckVersion = useMemo(() => {
+    vestNeckShape.shape(vestNeck === "u");
+    return {};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vestNeckShape, vestNeck, width]);
   const buttonColor = button?.color ?? BUTTONS[config.btn].color ?? fabric.color;
 
   // Drap de la chemise : support de ses boutons.
@@ -1067,7 +1258,10 @@ function Suit({ model, config, fabric, trouserFabric, hasVest, lapel, lapelMinCm
   return (
     <>
       <primitive object={root} />
-      {vestShape && <VestButtons root={root} targets={vestCloth} shape={vestShape} color={buttonColor} deps={[width]} />}
+      {vestShape && <VestButtons root={root} targets={vestCloth} shape={vestShape} color={buttonColor} deps={[width, vestNeckVersion]} />}
+      {(vestVariant === "crante" || vestVariant === "pointe") && (
+        <VestLapels targets={vestCloth} kind={vestVariant} map={jacketTex} color={fabric.color} width={width} />
+      )}
       {!hideJacket && <Pochette root={root} targets={jacketTargets} color={LININGS[config.lining].color} deps={[width]} />}
       {!hideJacket && config.cut === "blazer" && <PatchPockets root={root} targets={jacketTargets} map={jacketTex} color={fabric.color} width={width} />}
       <ShirtButtons root={root} targets={shirtCloth} covers={config.neck === "cravate" ? tieCloth : NONE} knot={knot} buttonDown={config.collar === "boutonne"} color={shirtButtonColor} deps={[width]} />

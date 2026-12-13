@@ -10,7 +10,7 @@ export function AtelierHeader({ customer, current }: { customer: Customer; curre
     <>
       <span className="max-w-64 truncate py-2 text-silver">{customer.name}</span>
       <Link href={current === "atelier" ? "/mon-espace" : "/atelier"} className={link}>
-        {current === "atelier" ? "Mes créations" : "Atelier de création"}
+        {current === "atelier" ? "Mon espace" : "Atelier de création"}
       </Link>
       <Link href="/" className={link}>Retour au site</Link>
       {!customer.demo && <a href="/auth/logout" className={link}>Se déconnecter</a>}
@@ -22,7 +22,7 @@ export function AtelierHeader({ customer, current }: { customer: Customer; curre
         <Logo className="h-9" />
       </Link>
       <p className="eyebrow hidden text-silver sm:block">
-        {current === "atelier" ? "Atelier de création" : "Mes créations"}
+        {current === "atelier" ? "Atelier de création" : "Mon espace"}
       </p>
       <nav aria-label="Espace client" className="hidden items-center gap-x-6 text-base lg:flex">
         {links}

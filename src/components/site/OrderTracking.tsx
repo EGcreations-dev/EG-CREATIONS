@@ -21,27 +21,45 @@ export type TrackedOrder = {
   priceCents: number | null;
   depositCents: number | null;
   paidCents: number;
-  stripeUrl: string | null;
 };
 
 /** Suivi d'une commande dans l'espace client : où en est la pièce, l'essayage, ce qu'il reste à régler. */
 export function OrderTracking({ order }: { order: TrackedOrder }) {
   const current = Math.max(0, STEPS.indexOf(order.step as OrderStep));
   const step = CLIENT_STEPS[STEPS[current]];
+  const done = STEPS[current] === "livre";
   const remaining = order.priceCents == null ? null : Math.max(0, order.priceCents - order.paidCents);
-  const depositDue = order.depositCents != null && order.paidCents < order.depositCents;
+  const paidShare = order.priceCents ? Math.min(1, order.paidCents / order.priceCents) : 0;
+  const fitting = order.fittingAt && current <= STEPS.indexOf("essayage") ? order.fittingAt : null;
 
   return (
-    <li className="flex flex-col gap-5 border border-line bg-ink p-4 lg:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-2xl break-words lg:text-[28px]">{order.piece}</h3>
-        <p className="text-[15px] text-silver">{order.fabricLabel}</p>
+    <li className="flex flex-col gap-6 border border-line bg-ink p-5 lg:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h3 className="text-2xl break-words lg:text-[28px]">{order.piece}</h3>
+          <p className="mt-1 text-[15px] text-silver">{order.fabricLabel}</p>
+        </div>
+        <p className={`border px-3 py-1 text-[13px] tracking-wide ${done ? "border-line text-silver" : "border-gold text-gold"}`}>{step.label}</p>
       </div>
 
-      <ol className="grid grid-cols-5 gap-1.5" aria-label={`Avancement : ${step.label}, étape ${current + 1} sur ${STEPS.length}`}>
+      {/* Frise : une pastille par étape, reliées par un filet ; la ligne dorée avance avec la commande. */}
+      <ol className="relative grid grid-cols-5" aria-label={`Avancement : ${step.label}, étape ${current + 1} sur ${STEPS.length}`}>
+        <span aria-hidden="true" className="absolute top-3.5 right-[10%] left-[10%] h-px bg-line" />
+        <span
+          aria-hidden="true"
+          className="absolute top-3.5 left-[10%] h-px bg-gold transition-[width] duration-500"
+          style={{ width: `${(current / (STEPS.length - 1)) * 80}%` }}
+        />
         {STEPS.map((id, i) => (
-          <li key={id} aria-current={i === current ? "step" : undefined} className="flex flex-col gap-2">
-            <span aria-hidden="true" className={`h-1 ${i <= current ? "bg-gold" : "bg-line"}`} />
+          <li key={id} aria-current={i === current ? "step" : undefined} className="relative flex flex-col items-center gap-2 text-center">
+            <span
+              aria-hidden="true"
+              className={`grid size-7 place-items-center rounded-full border text-[12px] ${
+                i < current ? "border-gold bg-gold text-ink" : i === current ? "border-gold bg-night text-gold ring-4 ring-gold/20" : "border-line bg-night text-silver"
+              }`}
+            >
+              {i < current ? "✓" : i + 1}
+            </span>
             <span className={`text-[13px] leading-tight max-sm:sr-only ${i === current ? "font-medium text-gold" : i < current ? "text-white" : "text-silver"}`}>
               {CLIENT_STEPS[id].label}
             </span>
@@ -49,29 +67,31 @@ export function OrderTracking({ order }: { order: TrackedOrder }) {
         ))}
       </ol>
 
-      <div className="flex flex-col gap-1">
-        <p className="eyebrow text-gold">{step.label}</p>
+      <div className="flex flex-col gap-1.5 bg-panel/60 p-4">
         <p className="text-[17px] leading-normal">{step.text}</p>
-        {order.fittingAt && current <= STEPS.indexOf("essayage") ? (
-          <p className="text-[17px]">
-            Essayage prévu {longDate(order.fittingAt)} à {hour(order.fittingAt)}.
+        {fitting && (
+          <p className="text-[17px] text-gold">
+            Essayage prévu {longDate(fitting)} à {hour(fitting)}.
           </p>
-        ) : null}
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-4 text-[15px] text-silver">
-        <p>
-          {remaining == null
-            ? "Prix à confirmer avec l'atelier"
-            : remaining === 0
-              ? "Commande réglée"
-              : `Déjà réglé : ${euros(order.paidCents)}. Reste à régler : ${euros(remaining)}`}
-        </p>
-        {depositDue && order.stripeUrl ? (
-          <a href={order.stripeUrl} className="btn btn-gold">
-            Régler l&apos;acompte en ligne
-          </a>
-        ) : STEPS[current] === "essayage" && !order.fittingAt ? (
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-56 flex-1 flex-col gap-2">
+          <p className="text-[15px] text-silver">
+            {remaining == null
+              ? "Prix à confirmer avec l'atelier"
+              : remaining === 0
+                ? "Commande réglée"
+                : `${euros(order.paidCents)} réglés sur ${euros(order.priceCents!)}. Reste à régler : ${euros(remaining)}`}
+          </p>
+          {remaining != null && (
+            <span aria-hidden="true" className="block h-1 max-w-sm bg-line">
+              <span className="block h-full bg-gold" style={{ width: `${paidShare * 100}%` }} />
+            </span>
+          )}
+        </div>
+        {STEPS[current] === "essayage" && !order.fittingAt ? (
           <Link href="/#rdv" className="btn btn-gold">
             Réserver l&apos;essayage
           </Link>
