@@ -1,7 +1,7 @@
 // Messages automatiques : alerte à l'atelier, confirmation et rappel de rendez-vous, avancement d'une commande.
 import { NEEDS, type OrderStep } from "./constants";
 import { hour, longDate } from "./format";
-import { atelierEmail, sendMail } from "./mail";
+import { atelierEmails, sendMail } from "./mail";
 import { site } from "./site";
 import { appBaseUrl } from "./stripe";
 
@@ -28,7 +28,7 @@ const whereOf = (a: Appointment) =>
 /** Prévient l'atelier qu'une demande vient d'arriver du site. */
 export function notifyAtelierOfRequest(a: Appointment): Promise<boolean> {
   return sendMail({
-    to: atelierEmail(),
+    to: atelierEmails(),
     replyTo: a.email ?? undefined,
     subject: `Nouvelle demande de rendez-vous : ${a.name}, ${whenOf(a)}`,
     text: [
@@ -51,7 +51,7 @@ export function notifyAtelierOfRequest(a: Appointment): Promise<boolean> {
 /** Prévient l'atelier qu'un client vient d'envoyer une création depuis l'atelier de création. */
 export function notifyAtelierOfCreation(c: { name: string; email: string; title: string; summary: string }): Promise<boolean> {
   return sendMail({
-    to: atelierEmail(),
+    to: atelierEmails(),
     replyTo: c.email || undefined,
     subject: `Nouvelle création envoyée : ${c.name}, ${c.title}`,
     text: [

@@ -4,16 +4,29 @@ import { site } from "./site";
 
 export const isMailConfigured = Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
 
-/** Adresse qui reçoit les alertes de l'atelier (nouvelle demande de rendez-vous). */
+/** Adresses qui reçoivent les alertes de l'atelier (ATELIER_EMAIL, séparées par des virgules). */
+export function atelierEmails(): string[] {
+  const list = (process.env.ATELIER_EMAIL ?? "").split(",").map((e) => e.trim()).filter(Boolean);
+  return list.length ? list : [site.email];
+}
+
+/** Adresse de réponse des e-mails envoyés aux clients : la première adresse de l'atelier. */
 export function atelierEmail(): string {
-  return process.env.ATELIER_EMAIL || site.email;
+  return atelierEmails()[0];
 }
 
 const SIGNATURE = `\n\n${site.name}\n${site.street}, ${site.postalCode} ${site.city}\n${site.phone}`;
 
-/** Envoie un e-mail en texte simple. Ne lève jamais d'erreur : un e-mail perdu ne doit pas bloquer l'atelier. */
-export async function sendMail(mail: { to: string; subject: string; text: string; replyTo?: string }): Promise<boolean> {
+/**
+ * Envoie un e-mail en texte simple. Ne lève jamais d'erreur : un e-mail perdu ne doit pas bloquer l'atelier.
+ * Plusieurs destinataires : un envoi chacun, pour qu'une adresse refusée n'empêche pas les autres.
+ */
+export async function sendMail(mail: { to: string | string[]; subject: string; text: string; replyTo?: string }): Promise<boolean> {
   if (!isMailConfigured) return false;
+  if (Array.isArray(mail.to)) {
+    const sent = await Promise.all(mail.to.map((to) => sendMail({ ...mail, to })));
+    return sent.some(Boolean);
+  }
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
