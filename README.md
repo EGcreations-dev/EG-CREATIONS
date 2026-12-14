@@ -3,7 +3,11 @@
 Refonte du site egcreation.fr (tailleur et retoucheur, Paris 8e) : site public, questionnaire conseil,
 atelier de création, prise de rendez-vous, outil de gestion de l'atelier, acomptes en ligne.
 
-Next.js 15 (App Router), TypeScript, Tailwind v4, Prisma + PostgreSQL (Neon), Auth0, Stripe. Hébergé sur Vercel.
+Next.js 15 (App Router), TypeScript, Tailwind v4, Prisma + PostgreSQL, Auth0, Resend, OVH SMS. Hébergé sur Clever Cloud,
+en ligne sur https://egcreation.fr.
+
+**Documents à lire en premier** : [docs/PASSATION.md](docs/PASSATION.md) (services, hébergement, DNS, variables,
+reste à faire) et [docs/MODE-EMPLOI.md](docs/MODE-EMPLOI.md) (utilisation de la gestion, pour l'atelier).
 
 ## Démarrer
 
@@ -21,11 +25,11 @@ npm run dev              # http://localhost:3000
 | Adresse | Rôle | Accès |
 | --- | --- | --- |
 | `/` | Accueil, modèles, tarifs, avis, prise de rendez-vous | Public |
-| `/conseil` | Questionnaire en 20 questions, proposition de costume | Public |
+| `/conseil` | Questionnaire d'une vingtaine de questions, proposition de costume en 3D | Public |
 | `/mariage`, `/retouches` | Pages métier | Public |
 | `/atelier` | Configurateur de costume | Client inscrit |
 | `/mon-espace` | Suivi des commandes et créations enregistrées du client | Client inscrit |
-| `/gestion` | Agenda, clients et mesures, commandes, retouches, tissus, modèles, tarifs | Administrateur |
+| `/gestion` | Agenda, clients et mesures, invitations, commandes, retouches, tissus, modèles, tarifs | Administrateur |
 | `/api/stripe/webhook` | Crédite l'acompte après paiement | Stripe |
 
 ## Configuration
