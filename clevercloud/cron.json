@@ -1,1 +1,1 @@
-["0 16 * * * $ROOT/clevercloud/rappels.sh"]
+["0 16 * * * $ROOT/clevercloud/rappels.sh", "*/10 * * * * $ROOT/clevercloud/invitations.sh"]

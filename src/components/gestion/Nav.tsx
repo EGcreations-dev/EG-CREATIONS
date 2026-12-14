@@ -7,6 +7,7 @@ const ITEMS = [
   { href: "/gestion", label: "Tableau de bord" },
   { href: "/gestion/rendez-vous", label: "Rendez-vous" },
   { href: "/gestion/clients", label: "Clients et mesures" },
+  { href: "/gestion/invitations", label: "Invitations" },
   { href: "/gestion/commandes", label: "Commandes" },
   { href: "/gestion/retouches", label: "Retouches" },
   { href: "/gestion/tissus", label: "Catalogue de tissus" },

@@ -233,3 +233,55 @@ model PriceItem {
 
   @@unique([grid, group, label])
 }
+
+// Carnet d'adresses des invitations : fiches clients et contacts importés (CSV, vCard).
+// Sert aux envois groupés depuis /gestion/invitations ; chacun peut se désinscrire par son lien.
+model Contact {
+  id            String    @id @default(cuid())
+  name          String?
+  firstName     String?
+  email         String?   @unique // en minuscules
+  phone         String?   @unique // format international : +33612345678
+  source        String    @default("import") // "client" ou "import"
+  clientId      String?   @unique
+  // Jeton du lien de désinscription
+  token         String    @unique @default(cuid())
+  optOutEmailAt DateTime?
+  optOutSmsAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  sends CampaignSend[]
+}
+
+// Invitation envoyée par e-mail, par SMS ou les deux.
+model Campaign {
+  id        String    @id @default(cuid())
+  name      String
+  subject   String?
+  emailBody String?
+  smsBody   String?
+  status    String    @default("brouillon") // brouillon, en_cours, suspendue, terminee
+  startedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  sends CampaignSend[]
+}
+
+// Un envoi = un contact × un canal. Le cron les traite par petits lots, sous le plafond du jour.
+model CampaignSend {
+  id         String    @id @default(cuid())
+  campaignId String
+  contactId  String
+  channel    String // "email" ou "sms"
+  status     String    @default("attente") // attente, envoi, envoye, echec, ignore
+  error      String?
+  claimedAt  DateTime?
+  sentAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact  Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, contactId, channel])
+  @@index([status, channel])
+}

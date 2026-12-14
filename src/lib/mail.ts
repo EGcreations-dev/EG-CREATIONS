@@ -46,3 +46,40 @@ export async function sendMail(mail: { to: string | string[]; subject: string; t
     return false;
   }
 }
+
+/**
+ * E-mail d'une invitation groupée : version HTML et texte, lien de désinscription en un clic
+ * (en-têtes List-Unsubscribe, que Gmail et Yahoo demandent pour les envois groupés).
+ */
+export async function sendInvitationMail(mail: {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  unsubscribeUrl: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (!isMailConfigured) return { ok: false, error: "E-mails non configurés" };
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: process.env.MAIL_FROM,
+        to: [mail.to],
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+        reply_to: atelierEmail(),
+        headers: {
+          "List-Unsubscribe": `<${mail.unsubscribeUrl}>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        },
+      }),
+    });
+    if (response.ok) return { ok: true };
+    const body = (await response.json().catch(() => null)) as { message?: string } | null;
+    return { ok: false, error: (body?.message ?? `HTTP ${response.status}`).slice(0, 200) };
+  } catch (error) {
+    return { ok: false, error: String(error).slice(0, 200) };
+  }
+}
