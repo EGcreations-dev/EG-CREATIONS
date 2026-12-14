@@ -1,17 +1,26 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Hanken_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import { appBaseUrl } from "@/lib/stripe";
 import type { Lang } from "@/lib/i18n";
 import "@/app/globals.css";
 
-const display = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
+// Polices servies par le site lui-même (sous-ensemble latin, fichiers variables) : le build ne dépend
+// plus de Google Fonts et les visiteurs ne contactent pas Google.
+const display = localFont({
+  src: [
+    { path: "../../fonts/cormorant-garamond-normal.woff2", weight: "400 600", style: "normal" },
+    { path: "../../fonts/cormorant-garamond-italic.woff2", weight: "400 600", style: "italic" },
+  ],
   variable: "--font-display",
   display: "swap",
+  fallback: ["Georgia", "serif"],
 });
-const text = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-text", display: "swap" });
+const text = localFont({
+  src: [{ path: "../../fonts/hanken-grotesk-normal.woff2", weight: "100 900", style: "normal" }],
+  variable: "--font-text",
+  display: "swap",
+  fallback: ["system-ui", "sans-serif"],
+});
 
 const COPY = {
   fr: {
