@@ -724,6 +724,149 @@ function ShirtButtons({ root, targets, covers, knot, buttonDown, color, deps }: 
 }
 
 /**
+ * Col de chemise. Le modèle porte un col classique à pointes ; les autres s'obtiennent en déformant sa partie
+ * rabattue, le pied de col ne bouge pas. Col italien : les pointes s'écartent vers les épaules. Col cassé : elles
+ * se replient en deux petites ailes au ras du pied de col.
+ *
+ * Le col est la pièce de chemise courte et haute. Ses UV séparent pied et partie rabattue : la pliure est la
+ * ligne des sommets les plus hauts, la partie rabattue est du côté de la pointe (le sommet le plus bas). Les
+ * pointes tournent dans le plan du col déroulé autour du cou (angle autour de l'axe du cou × rayon), elles
+ * restent ainsi plaquées sur le pied de col et la chemise. Calculé en mètres de la scène, posé dans le
+ * repère de la pièce.
+ */
+function collarShaper(shirt: THREE.Mesh[]) {
+  const boxes = shirt.map((m) => new THREE.Box3().setFromObject(m));
+  const top = Math.max(...boxes.map((b) => b.max.y));
+  const meshes = shirt.filter((m, i) => boxes[i].max.y > top - 0.01 && boxes[i].max.y - boxes[i].min.y < 0.16 && m.geometry.getAttribute("uv"));
+  const items = meshes.map((mesh) => {
+    const geometry = mesh.geometry.clone();
+    const q = geometry.getAttribute("position");
+    const floats = new Float32Array(q.count * 3);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < q.count; i++) v.fromBufferAttribute(q, i).toArray(floats, i * 3);
+    const pos = new THREE.BufferAttribute(floats, 3);
+    geometry.setAttribute("position", pos);
+    return { mesh, geometry, pos, original: Float32Array.from(floats), uv: geometry.getAttribute("uv") };
+  });
+  const smooth = (t: number) => {
+    const c = Math.min(1, Math.max(0, t));
+    return c * c * (3 - 2 * c);
+  };
+  function shape(kind: Config["collar"]) {
+    for (const it of items) {
+      if (it.mesh.geometry !== it.geometry) it.mesh.geometry = it.geometry;
+      (it.pos.array as Float32Array).set(it.original);
+    }
+    if (kind === "italien" || kind === "casse") {
+      const v = new THREE.Vector3();
+      for (const it of items) {
+        it.mesh.updateWorldMatrix(true, false);
+        const world = it.mesh.matrixWorld;
+        const back = world.clone().invert();
+        const n = it.pos.count;
+        const p = new Float32Array(n * 3);
+        const box = new THREE.Box3();
+        for (let i = 0; i < n; i++) {
+          v.fromArray(it.original, i * 3).applyMatrix4(world).toArray(p, i * 3);
+          box.expandByPoint(v);
+        }
+        // Pliure (sommet le plus haut) et pointe (le plus bas), repérées dans les UV.
+        let hi = 0;
+        let lo = 0;
+        for (let i = 1; i < n; i++) {
+          if (p[i * 3 + 1] > p[hi * 3 + 1]) hi = i;
+          if (p[i * 3 + 1] < p[lo * 3 + 1]) lo = i;
+        }
+        const fold = it.uv.getY(hi);
+        const span = it.uv.getY(lo) - fold;
+        if (Math.abs(span) < 1e-4) continue;
+        // Axe du cou : milieu du col, vu de dessus.
+        const xc = (box.min.x + box.max.x) / 2;
+        const zc = (box.min.z + box.max.z) / 2;
+        const depth = box.max.z - zc;
+        const fall = (i: number) => smooth((it.uv.getY(i) - fold) / span / 0.25);
+        // Pivot de chaque côté : sur la pliure, le point de devant le plus proche du milieu (haut du bord des pointes).
+        const pivot: Record<number, { phi: number; y: number } | undefined> = {};
+        for (let i = 0; i < n; i++) {
+          const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+          if (z < zc + depth * 0.5 || Math.abs((it.uv.getY(i) - fold) / span) > 0.15) continue;
+          const side = x < xc ? -1 : 1;
+          const phi = Math.atan2(x - xc, z - zc);
+          const cur = pivot[side];
+          if (!cur || Math.abs(phi) < Math.abs(cur.phi)) pivot[side] = { phi, y };
+        }
+        // Hauteur de la pliure tout autour du cou (par tranche d'angle) : le col cassé y remonte sa partie rabattue.
+        const BINS = 48;
+        const sum = new Float32Array(BINS);
+        const sumR = new Float32Array(BINS);
+        const cnt = new Uint16Array(BINS);
+        const bin = (phi: number) => Math.min(BINS - 1, Math.floor(((phi + Math.PI) / (2 * Math.PI)) * BINS));
+        for (let i = 0; i < n; i++) {
+          if (Math.abs((it.uv.getY(i) - fold) / span) > 0.08) continue;
+          const b = bin(Math.atan2(p[i * 3] - xc, p[i * 3 + 2] - zc));
+          sum[b] += p[i * 3 + 1];
+          sumR[b] += Math.hypot(p[i * 3] - xc, p[i * 3 + 2] - zc);
+          cnt[b]++;
+        }
+        const filled = (acc: Float32Array) => {
+          const out = Array.from(acc, (s, b) => (cnt[b] ? s / cnt[b] : NaN));
+          for (let b = 0; b < BINS; b++) {
+            for (let d = 1; Number.isNaN(out[b]) && d < BINS; d++) {
+              const near = [out[(b + d) % BINS], out[(b - d + BINS) % BINS]].find((y) => !Number.isNaN(y));
+              if (near !== undefined) out[b] = near;
+            }
+          }
+          return out;
+        };
+        const foldY = filled(sum);
+        const foldR = filled(sumR);
+        const arr = it.pos.array as Float32Array;
+        for (let i = 0; i < n; i++) {
+          const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+          const side = x < xc ? -1 : 1;
+          const piv = pivot[side];
+          const f = fall(i);
+          if (!piv || f <= 0) continue;
+          // Devant, sous le haut des pointes : seules les pointes tournent. Sur les côtés du cou et derrière, seul
+          // le col cassé bouge.
+          const front = smooth((z - zc - depth * 0.3) / (depth * 0.4)) * smooth((piv.y + 0.005 - y) / 0.015);
+          let rho = Math.hypot(x - xc, z - zc);
+          const phi0 = Math.atan2(x - xc, z - zc);
+          let yy = y;
+          let a = side * 0.52 * f * front;
+          if (kind === "casse") {
+            // Partie rabattue remontée contre la pliure : le pied de col se dresse. Devant, il en reste deux petites
+            // ailes, tournées vers l'extérieur.
+            // La partie rabattue s'évase en descendant : elle se rapproche aussi du cou, sinon elle ferait un rebord.
+            const k = 1 - (0.96 - 0.5 * front) * f;
+            const yf = foldY[bin(phi0)];
+            const rf = foldR[bin(phi0)] + 0.0015;
+            yy = yf + (y - yf) * k;
+            if (rho > rf) rho = rf + (rho - rf) * k;
+            a = 0;
+          }
+          if (a === 0 && yy === y && rho === Math.hypot(x - xc, z - zc)) continue;
+          const ds = (phi0 - piv.phi) * rho;
+          const dy = yy - piv.y;
+          // Ailes du col cassé : écartées de 6 mm vers l'extérieur.
+          const ns = ds * Math.cos(a) - dy * Math.sin(a) + (kind === "casse" ? side * 0.006 * f * front : 0);
+          const ny = ds * Math.sin(a) + dy * Math.cos(a);
+          const phi = piv.phi + ns / rho;
+          v.set(xc + rho * Math.sin(phi), piv.y + ny, zc + rho * Math.cos(phi)).applyMatrix4(back);
+          v.toArray(arr, i * 3);
+        }
+      }
+    }
+    for (const it of items) {
+      it.pos.needsUpdate = true;
+      it.geometry.computeBoundingSphere();
+      it.geometry.computeBoundingBox();
+    }
+  }
+  return { shape };
+}
+
+/**
  * Bord de l'encolure du gilet, mesuré sur ses sommets (scène, mètres) : pour chaque tranche de 5 mm, l'écart au
  * milieu du devant du premier point de drap, de chaque côté. Sert à l'encolure en U et aux revers du gilet.
  */
@@ -1179,6 +1322,13 @@ function Suit({ model, config, fabric, trouserFabric, hasVest, lapel, lapelMinCm
   const tieCloth = useMemo(() => meshes.filter((m) => m.part === "cravate").map((m) => m.mesh), [meshes]);
   const NONE = useMemo<THREE.Mesh[]>(() => [], []);
 
+  // Col de chemise (classique, italien, cassé), obtenu en déformant celui du modèle.
+  const collar = useMemo(() => {
+    root.updateMatrixWorld(true);
+    return collarShaper(shirtCloth);
+  }, [root, shirtCloth]);
+  useEffect(() => collar.shape(config.collar), [collar, config.collar, width]);
+
   // Drap de la veste (sans les revers) : support des poches plaquées du blazer.
   const jacketTargets = useMemo(() => meshes.filter((m) => m.part === "veste" && !m.lapel).map((m) => m.mesh), [meshes]);
 
@@ -1380,9 +1530,35 @@ class Fallback extends Component<{ fallback: ReactNode; children: ReactNode }, {
  * Si le modèle ne se charge pas ou que WebGL manque, on affiche `fallback` (l'aperçu dessiné).
  */
 const COPY = {
-  fr: { loading: "Préparation du costume en 3D…", hint: "Faites glisser pour tourner autour du costume", credits: "Modèles 3D :" },
-  en: { loading: "Preparing the 3D suit…", hint: "Drag to turn the suit around", credits: "3D models:" },
+  fr: { loading: "Préparation du costume en 3D…", hint: "Faites glisser pour tourner autour du costume", credits: "Modèles 3D :", initials: "Brodées dans la doublure" },
+  en: { loading: "Preparing the 3D suit…", hint: "Drag to turn the suit around", credits: "3D models:", initials: "Embroidered in the lining" },
 } as const;
+
+/**
+ * Initiales : brodées à l'intérieur de la veste, donc cachées sur le costume fermé. Une vignette les montre sur
+ * un carré de la doublure choisie, en fil doré (fil bleu nuit sur une doublure claire).
+ */
+function Monogram({ initials, lining, caption }: { initials: string; lining: string; caption: string }) {
+  const light = new THREE.Color(lining).getHSL({ h: 0, s: 0, l: 0 }).l > 0.6;
+  const thread = light ? "#24314a" : "#d9bb84";
+  const sheen = `#${new THREE.Color(lining).lerp(new THREE.Color("#ffffff"), 0.22).getHexString()}`;
+  return (
+    <div className="pointer-events-none absolute right-2 bottom-8 flex items-center gap-2 sm:bottom-2 rounded-sm bg-[#f7f3ec]/85 p-1 pr-2">
+      <span
+        aria-hidden="true"
+        className="grid h-11 min-w-11 place-items-center rounded-[2px] px-1.5 font-serif text-[20px] italic tracking-[0.06em]"
+        style={{
+          background: `linear-gradient(135deg, ${lining} 0%, ${sheen} 48%, ${lining} 100%)`,
+          color: thread,
+          textShadow: `0 1px 0 rgba(0,0,0,${light ? 0.15 : 0.45}), 0 0 1px ${thread}`,
+        }}
+      >
+        {initials}
+      </span>
+      <span className="max-w-24 text-[11px] leading-tight text-slate">{caption}</span>
+    </div>
+  );
+}
 
 export function Suit3D({
   focus,
@@ -1445,6 +1621,7 @@ export function Suit3D({
             {t.hint}
           </p>
         ) : null}
+        {suit.config.initials ? <Monogram initials={suit.config.initials} lining={LININGS[suit.config.lining].color} caption={t.initials} /> : null}
         {suit.model.credits?.length ? (
           <p className="absolute top-1 right-2 max-w-[45%] rounded-sm text-right bg-[#f7f3ec]/80 px-1 text-[10px] text-slate/80">
             {t.credits}{" "}

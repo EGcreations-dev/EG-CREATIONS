@@ -1,7 +1,7 @@
 # E-G Création
 
-Refonte du site egcreation.fr (tailleur et retoucheur, Paris 8e) : site public, questionnaire conseil,
-atelier de création, prise de rendez-vous, outil de gestion de l'atelier, acomptes en ligne.
+Site egcreation.fr (tailleur et retoucheur, Paris 8e) : site public, questionnaire conseil, atelier de création en 3D,
+prise de rendez-vous, outil de gestion de l'atelier, invitations par e-mail et SMS.
 
 Next.js 15 (App Router), TypeScript, Tailwind v4, Prisma + PostgreSQL, Auth0, Resend, OVH SMS. Hébergé sur Clever Cloud,
 en ligne sur https://egcreation.fr.
@@ -14,11 +14,14 @@ reste à faire) et [docs/MODE-EMPLOI.md](docs/MODE-EMPLOI.md) (utilisation de la
 ```bash
 npm install
 cp .env.example .env     # le mode démonstration suffit pour commencer
-vercel env pull          # écrit la connexion à la base Neon dans .env.local
-npm run db:push          # crée les tables
+npm run db:push          # crée les tables (base de développement seulement)
 npm run db:seed          # tissus + clients, rendez-vous et commandes fictifs
 npm run dev              # http://localhost:3000
 ```
+
+Le développement local utilise une base Neon (`DATABASE_URL` et `DATABASE_URL_UNPOOLED` dans `.env`).
+**Ne jamais lancer `db:push` sur la base de production Clever** : voir la section « Base de données » de
+[docs/PASSATION.md](docs/PASSATION.md) pour appliquer un changement de schéma.
 
 ## Ce qu'il y a dedans
 
@@ -30,19 +33,18 @@ npm run dev              # http://localhost:3000
 | `/atelier` | Configurateur de costume | Client inscrit |
 | `/mon-espace` | Suivi des commandes et créations enregistrées du client | Client inscrit |
 | `/gestion` | Agenda, clients et mesures, invitations, commandes, retouches, tissus, modèles, tarifs | Administrateur |
-| `/api/stripe/webhook` | Crédite l'acompte après paiement | Stripe |
+| `/desinscription/…` | Désinscription des invitations | Lien reçu par e-mail |
 
 ## Configuration
 
-Tout est dans `.env` (voir `.env.example`).
+Tout est dans `.env` (liste commentée dans `.env.example`, détail dans [docs/PASSATION.md](docs/PASSATION.md)).
 
-- **Sans Auth0** : avec `DEMO_MODE="true"`, l'atelier et l'outil de gestion s'ouvrent sans connexion. À ne
-  jamais activer avec de vraies données clients.
+- **Sans Auth0** : avec `DEMO_MODE="true"`, l'atelier et l'outil de gestion s'ouvrent sans connexion, avec de
+  fausses données. À ne jamais activer en production.
 - **Auth0** : application « Regular Web Application », callback `{APP_BASE_URL}/auth/callback`. L'outil de
-  gestion n'est ouvert qu'aux e-mails vérifiés listés dans `ADMIN_EMAILS`.
-- **Stripe** : `STRIPE_SECRET_KEY`, puis un webhook `checkout.session.completed` vers
-  `{APP_BASE_URL}/api/stripe/webhook` dont le secret va dans `STRIPE_WEBHOOK_SECRET`. En local :
-  `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
+  gestion est ouvert au rôle `admin` et aux e-mails vérifiés listés dans `ADMIN_EMAILS`.
+- **Paiement** : pas de paiement en ligne, les règlements sont saisis dans la gestion. Le code Stripe
+  (`src/app/api/stripe/`) reste inactif sans clés et ne doit pas être activé sans décision du client.
 
 ## Où modifier quoi
 
@@ -51,8 +53,9 @@ Tout est dans `.env` (voir `.env.example`).
   base est vide. Les photos envoyées sont réduites dans le navigateur et stockées en base.
 - Coordonnées et avis : `src/lib/site.ts`
 - Questions du questionnaire et règles de la proposition : `src/lib/conseil.ts`
-- Couleurs et polices : `src/app/globals.css` (bloc `@theme`) et `src/app/layout.tsx`
+- Couleurs : `src/app/globals.css` (bloc `@theme`) ; polices : `src/components/site/RootDocument.tsx` et `src/fonts/`
 - Listes de statuts et les 17 mesures : `src/lib/constants.ts`
+- Textes par défaut des invitations : `src/lib/invitations-text.ts`
 - Tissus : depuis `/gestion/tissus`
 
 ## Catalogue du fournisseur
@@ -64,21 +67,15 @@ dans `/gestion/tissus`.
 
 Les références fournisseur (tissus et styles) ne sortent jamais de l'outil de gestion : ni page publique, ni URL, ni
 nom de fichier. Les textures sont nommées par l'identifiant public du tissu dans `public/images/tissus/`.
+`npm run test:references` le vérifie sur les pages publiques.
 
-## Messages automatiques et avis Google
+## Messages automatiques
 
-- E-mails (Resend) : `RESEND_API_KEY`, `MAIL_FROM`, `ATELIER_EMAIL`. Rappels de la veille par Vercel Cron
-  (`vercel.json`), protégés par `CRON_SECRET`.
+- E-mails (Resend) : `RESEND_API_KEY`, `MAIL_FROM`, `ATELIER_EMAIL`.
+- SMS (OVH) : variables `OVH_*`, à renseigner pour activer les invitations par SMS.
+- Tâches planifiées Clever Cloud (`clevercloud/cron.json`) : rappels de la veille chaque jour à 16 h UTC,
+  envoi des invitations toutes les 10 minutes. Les routes sont protégées par `CRON_SECRET`.
 - Avis Google : `GOOGLE_PLACES_API_KEY`, `GOOGLE_PLACE_ID`. Sans eux, le site affiche la sélection de `src/lib/site.ts`.
 
-## Avant la mise en production
-
-- Le local et Vercel partagent la même base Neon : prévoir une base séparée pour la production.
-- Retirer `DEMO_MODE` sur Vercel dès qu'Auth0 est branché.
-- Compléter les passages surlignés des pages `/mentions-legales`, `/cgv`, `/confidentialite`, et faire relire
-  les CGV.
-- Confirmer avec le client les points marqués « À CONFIRMER » dans `src/lib/site.ts`.
-- Renseigner les variables Resend et Google ci-dessus ; aucun SMS n'est envoyé pour l'instant.
-
-`photos-site/` (export du site actuel) et `photos-cliente/` (photos envoyées par la cliente) ne sont pas
+`photos-site/` (export de l'ancien site) et `photos-cliente/` (photos envoyées par la cliente) ne sont pas
 versionnés. Les images utilisées par le site sont dans `public/images/`.

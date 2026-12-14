@@ -85,8 +85,8 @@ Organisation du code :
 | **Auth0** | Connexion des clients et des administrateurs | Tenant `eg-creations.eu.auth0.com`, application « Site E-G Création » |
 | **Resend** | Envoi des e-mails | Domaine `egcreation.fr` vérifié, région Irlande, expéditeur `rendez-vous@egcreation.fr` |
 | **OVH SMS** | Envoi des SMS d'invitation | À activer : compte SMS et clés d'API (voir section 8) |
-| **Neon** | Base PostgreSQL de développement (et de l'ancienne démo) | Projet Neon relié à l'ancien projet Vercel |
-| **Vercel** | Ancienne démo `egcreation.vercel.app`, en mode démonstration | Encore relié à l'ancien dépôt `dryyss/egCreation` |
+| **Neon** | Base PostgreSQL de développement | Projet Neon (créé avec l'ancienne démo Vercel), utilisé par le poste de développement |
+| **Vercel** | Ancienne démo `egcreation.vercel.app`, à supprimer | Plus utilisée. En la supprimant, garder la base Neon : elle sert au développement local |
 
 ### Auth0
 
@@ -223,11 +223,10 @@ Construites pour inviter les contacts d'Eric sur le nouveau site avant les fête
 | Auth0 | Développeur | Clés Google propres ; régénérer le secret de l'application « My App » |
 | Mot de passe de la base | Développeur | Régénérer le mot de passe de la base Clever (il a circulé pendant la mise en place), puis mettre à jour `CLEVER_DATABASE_URL` en local |
 | Ancien hébergement OVH | Client | Sauvegarder les fichiers par FTP, puis résilier |
-| Démo Vercel | Développeur | Relier le projet Vercel au nouveau dépôt, ou le supprimer |
+| Démo Vercel | Développeur | Supprimer le projet Vercel (Settings > General > Delete Project), sans supprimer la base Neon |
 | Points « À CONFIRMER » | Client | Adresse, horaires et prix marqués dans `src/lib/site.ts` |
 | Pages légales | Client | Relire les passages surlignés des mentions légales, CGV et politique de confidentialité |
 | DMARC | Développeur | Passer `_dmarc` à `p=quarantine` après quelques semaines sans problème |
-| Atelier 3D | Développeur | Initiales brodées en 3D, cols de chemise italien et cassé |
 
 ---
 
