@@ -38,7 +38,7 @@ const SERIF = "Georgia,'Times New Roman',serif";
 const SANS = "Helvetica,Arial,sans-serif";
 
 /**
- * E-mail d'invitation : en-tête au logo, photo, texte d'Eric, bouton vers la page d'accueil des invités
+ * E-mail d'invitation : en-tête sombre au logo du site, photo, texte d'Eric, bouton vers la page d'accueil des invités
  * (/bienvenue), les nouveautés du site, puis l'adresse et la désinscription. Mise en page en tableaux,
  * styles en ligne : lisible dans Gmail, Outlook et Apple Mail, sur ordinateur comme sur téléphone.
  */
@@ -99,9 +99,8 @@ export function renderInvitationEmail(body: string, firstName: string | null, to
 <tr><td align="center" style="padding:28px 12px">
 <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#ffffff">
 
-<tr><td align="center" style="background:#f8f5ef;padding:30px 24px 26px;border-bottom:1px solid #e4dccf">
-<a href="${landing}"><img src="${base}/images/email/logo.png" width="150" height="92" alt="${escapeHtml(site.name)}" style="display:block;width:150px;height:auto;border:0"></a>
-<p style="margin:12px 0 0;font-family:${SANS};font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#8a6d45">Tailleur · Paris 8e</p>
+<tr><td align="center" style="background:#1a1513;padding:28px 24px">
+<a href="${landing}"><img src="${base}/images/email/logo.png" width="240" height="61" alt="${escapeHtml(site.name)}, tailleur à Paris" style="display:block;width:240px;max-width:100%;height:auto;border:0"></a>
 </td></tr>
 
 <tr><td><a href="${landing}"><img class="hero" src="${base}/images/email/invitation.jpg" width="600" height="300" alt="Un homme en smoking bleu nuit et nœud papillon rouge" style="display:block;width:100%;max-width:600px;height:auto;border:0"></a></td></tr>

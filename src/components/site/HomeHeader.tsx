@@ -25,6 +25,7 @@ const COPY = {
     menu: "Menu de navigation",
     book: "Prendre ",
     appointment: "rendez-vous",
+    account: "Mon espace",
   },
   en: {
     links: [
@@ -43,6 +44,7 @@ const COPY = {
     menu: "Navigation menu",
     book: "Book an ",
     appointment: "appointment",
+    account: "My account",
   },
 };
 
@@ -66,6 +68,10 @@ export function HomeHeader({ lang }: { lang: Lang }) {
         <nav className={styles.desktopNav} aria-label={c.navLabel}><ul>{items}</ul></nav>
         <div className="flex items-center gap-5 max-lg:ml-auto">
           <LangSwitch className="text-[#eee6dc] max-sm:hidden" />
+          <Link href={href(lang, "/mon-espace")} aria-label={c.account} className="inline-flex min-h-11 items-center gap-2 text-[#eee6dc] hover:text-white">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6" /></svg>
+            <span className="max-xl:hidden">{c.account}</span>
+          </Link>
           <a href="#rdv" className={styles.headerCta}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
               <rect x="3" y="5" width="18" height="16" rx="1" /><path d="M7 2v6m10-6v6M3 11h18" />
@@ -81,7 +87,10 @@ export function HomeHeader({ lang }: { lang: Lang }) {
         }}>
           <summary aria-label={c.menu}><span aria-hidden="true">☰</span></summary>
           <nav aria-label={c.navLabel}>
-            <ul>{items}</ul>
+            <ul>
+              {items}
+              <li><Link href={href(lang, "/mon-espace")}>{c.account}</Link></li>
+            </ul>
             <LangSwitch className="mt-2 text-[#eee6dc]" />
           </nav>
         </details>

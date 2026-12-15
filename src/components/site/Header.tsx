@@ -20,6 +20,7 @@ const COPY = {
     navLabel: "Navigation principale",
     book: "Prendre",
     appointment: "rendez-vous",
+    account: "Mon espace",
   },
   en: {
     nav: [
@@ -36,6 +37,7 @@ const COPY = {
     navLabel: "Main navigation",
     book: "Book an",
     appointment: "appointment",
+    account: "My account",
   },
 };
 
@@ -50,6 +52,10 @@ export function Header({ lang }: { lang: Lang }) {
             {site.street}, Paris 8e<span className="max-md:hidden">. {c.home}</span>
           </span>
           <span className="flex items-center gap-x-5">
+            <Link href={href(lang, "/mon-espace")} aria-label={c.account} title={c.account} className="-m-2 inline-flex items-center gap-1.5 p-2 whitespace-nowrap hover:text-white">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6" /></svg>
+              <span className="max-lg:hidden">{c.account}</span>
+            </Link>
             <a href={site.phoneHref} className="whitespace-nowrap text-gold hover:text-white">
               {site.phone}
             </a>
