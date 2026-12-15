@@ -10,7 +10,8 @@ tout se passe dans le navigateur, sur ordinateur, tablette ou téléphone.
 1. Ouvrez **https://egcreation.fr/gestion**.
 2. Connectez-vous avec votre adresse (contact@egcreation.fr ou votre adresse personnelle) et votre mot de passe.
    Vous pouvez aussi utiliser « Continuer avec Google » si l'adresse est la même.
-3. Mot de passe oublié : cliquez sur « Mot de passe oublié ? » sur la page de connexion, un lien arrive par e-mail.
+3. Mot de passe oublié : cliquez sur « Réinitialiser le mot de passe » sur la page de connexion, un lien arrive par
+   e-mail.
 
 Pour vous déconnecter : « Se déconnecter », en bas du menu.
 
