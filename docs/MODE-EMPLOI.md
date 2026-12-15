@@ -125,6 +125,9 @@ supprimer.
    mention STOP comprise.
 4. « Créer l'invitation ». Rien ne part à cette étape.
 
+Votre texte s'insère dans un e-mail déjà mis en page : logo, photo, bouton « Découvrir le nouveau site », rappel
+de ce que propose le site, adresse de l'atelier. Le bouton mène à une page d'accueil pensée pour vos contacts.
+
 ### 3. Faire un essai
 
 Sur la page de l'invitation, **« M'envoyer un essai »** : vous recevez l'invitation telle que vos contacts la

@@ -26,26 +26,120 @@ export function unsubscribeUrl(token: string): string {
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** E-mail d'invitation : texte d'Eric, bouton vers le site, pied de page avec l'adresse et la désinscription. */
+/** Ce que le nouveau site permet : repris sous le texte d'Eric, dans l'e-mail et sur la page d'atterrissage. */
+const EMAIL_FEATURES = [
+  { title: "Créer son costume en 3D", text: "Tissu, coupe, revers, gilet, chemise : composez votre tenue et voyez-la prendre forme.", path: "/atelier" },
+  { title: "Trouver sa coupe", text: "Quelques questions sur l'occasion et votre style, et une proposition sur mesure.", path: "/conseil" },
+  { title: "Prendre rendez-vous", text: "À l'atelier, rue de Ponthieu, ou chez vous : choisissez votre créneau en ligne.", path: "/#rdv" },
+  { title: "Suivre sa commande", text: "Mesures, fabrication, essayage : chaque étape dans votre espace client.", path: "/mon-espace" },
+];
+
+const SERIF = "Georgia,'Times New Roman',serif";
+const SANS = "Helvetica,Arial,sans-serif";
+
+/**
+ * E-mail d'invitation : en-tête au logo, photo, texte d'Eric, bouton vers la page d'accueil des invités
+ * (/bienvenue), les nouveautés du site, puis l'adresse et la désinscription. Mise en page en tableaux,
+ * styles en ligne : lisible dans Gmail, Outlook et Apple Mail, sur ordinateur comme sur téléphone.
+ */
 export function renderInvitationEmail(body: string, firstName: string | null, token: string) {
-  const site_ = appBaseUrl();
+  const base = appBaseUrl();
+  const landing = `${base}/bienvenue`;
   const unsub = unsubscribeUrl(token);
   const content = fill(body, firstName).trim();
-  const footer = `${site.name}, ${site.street}, ${site.postalCode} ${site.city}, ${site.phone}`;
-  const text = `${content}\n\nDécouvrir le site : ${site_}\n\n--\n${footer}\nVous recevez ce message car vous êtes en contact avec ${site.name}. Pour ne plus en recevoir : ${unsub}`;
+  const address = `${site.street}, ${site.postalCode} ${site.city}`;
+  const text = [
+    content,
+    `Découvrir le nouveau site : ${landing}`,
+    "Sur le site :\n" + EMAIL_FEATURES.map((f) => `- ${f.title} : ${base}${f.path}`).join("\n"),
+    `--\n${site.name}, ${address}\n${site.phone} · ${site.hours}`,
+    `Vous recevez ce message car vous êtes en contact avec ${site.name}. Pour ne plus en recevoir : ${unsub}`,
+  ].join("\n\n");
+
   const paragraphs = content
     .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 16px">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+    .map((p) => `<p style="margin:0 0 18px">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
     .join("");
-  const html = `<!doctype html><html lang="fr"><body style="margin:0;background:#f4f1ec">
-<div style="max-width:560px;margin:0 auto;padding:32px 20px;font-family:Georgia,'Times New Roman',serif;color:#2a2421">
-<p style="margin:0 0 28px;font-size:26px;letter-spacing:.02em">E-G <span style="color:#a8875a">Création</span></p>
-<div style="font-size:17px;line-height:1.6">${paragraphs}</div>
-<p style="margin:28px 0"><a href="${site_}" style="display:inline-block;background:#b8986a;color:#1a1513;text-decoration:none;padding:14px 26px;font-family:Arial,sans-serif;font-size:14px;letter-spacing:.12em;text-transform:uppercase">Découvrir le site</a></p>
-<hr style="border:0;border-top:1px solid #ddd5ca;margin:32px 0 16px">
-<p style="margin:0;font-family:Arial,sans-serif;font-size:12px;line-height:1.6;color:#7a6f66">${escapeHtml(footer)}<br>
-Vous recevez ce message car vous êtes en contact avec ${escapeHtml(site.name)}. <a href="${unsub}" style="color:#7a6f66">Ne plus recevoir de messages</a></p>
-</div></body></html>`;
+  const features = [EMAIL_FEATURES.slice(0, 2), EMAIL_FEATURES.slice(2)]
+    .map(
+      (row) =>
+        `<tr>${row
+          .map(
+            (f) => `<td class="col" width="50%" valign="top" style="padding:0 12px 26px;width:50%">
+<a href="${base}${f.path}" style="text-decoration:none;color:#29221f">
+<p style="margin:0 0 6px;font-family:${SERIF};font-size:19px;line-height:1.25;color:#29221f">${escapeHtml(f.title)}</p>
+<p style="margin:0 0 8px;font-family:${SANS};font-size:14px;line-height:1.55;color:#5e584e">${escapeHtml(f.text)}</p>
+<p style="margin:0;font-family:${SANS};font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#8a6d45">Découvrir&nbsp;&rarr;</p>
+</a></td>`,
+          )
+          .join("")}</tr>`,
+    )
+    .join("");
+
+  const html = `<!doctype html>
+<html lang="fr" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>${escapeHtml(site.name)}</title>
+<style>
+@media (max-width:620px){
+  .wrap{width:100%!important}
+  .pad{padding-left:24px!important;padding-right:24px!important}
+  .col{display:block!important;width:100%!important}
+  .hero{height:auto!important}
+}
+</style>
+</head>
+<body style="margin:0;padding:0;background:#efe9df">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#efe9df">Votre tailleur rue de Ponthieu ouvre son nouveau site : costume en 3D, tissus et rendez-vous en ligne.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#efe9df">
+<tr><td align="center" style="padding:28px 12px">
+<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#ffffff">
+
+<tr><td align="center" style="background:#f8f5ef;padding:30px 24px 26px;border-bottom:1px solid #e4dccf">
+<a href="${landing}"><img src="${base}/images/email/logo.png" width="150" height="92" alt="${escapeHtml(site.name)}" style="display:block;width:150px;height:auto;border:0"></a>
+<p style="margin:12px 0 0;font-family:${SANS};font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#8a6d45">Tailleur · Paris 8e</p>
+</td></tr>
+
+<tr><td><a href="${landing}"><img class="hero" src="${base}/images/email/invitation.jpg" width="600" height="300" alt="Un homme en smoking bleu nuit et nœud papillon rouge" style="display:block;width:100%;max-width:600px;height:auto;border:0"></a></td></tr>
+
+<tr><td class="pad" style="padding:40px 48px 8px">
+<p style="margin:0 0 18px;font-family:${SANS};font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#8a6d45">Nouveau site</p>
+<div style="font-family:${SERIF};font-size:18px;line-height:1.65;color:#29221f">${paragraphs}</div>
+</td></tr>
+
+<tr><td class="pad" style="padding:10px 48px 40px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="background:#b69a72">
+<a href="${landing}" style="display:inline-block;padding:16px 30px;font-family:${SANS};font-size:13px;font-weight:bold;letter-spacing:.16em;text-transform:uppercase;color:#1a1513;text-decoration:none">Découvrir le nouveau site</a>
+</td></tr></table>
+</td></tr>
+
+<tr><td class="pad" style="padding:34px 36px 8px;border-top:1px solid #e4dccf;background:#fbf9f5">
+<p style="margin:0 12px 24px;font-family:${SERIF};font-size:24px;line-height:1.2;color:#29221f">Sur le site</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${features}</table>
+</td></tr>
+
+<tr><td class="pad" style="background:#29221f;padding:30px 48px;font-family:${SANS};font-size:13px;line-height:1.7;color:#cdc7ba">
+<p style="margin:0 0 4px;font-family:${SERIF};font-size:20px;color:#ffffff">${escapeHtml(site.name)}</p>
+<p style="margin:0">${escapeHtml(address)}<br>${escapeHtml(site.hours)}<br>
+<a href="${site.phoneHref}" style="color:#d9bb84;text-decoration:none">${escapeHtml(site.phone)}</a> · <a href="${base}" style="color:#d9bb84;text-decoration:none">egcreation.fr</a> · <a href="${site.instagram}" style="color:#d9bb84;text-decoration:none">Instagram</a></p>
+</td></tr>
+
+</table>
+<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px">
+<tr><td class="pad" style="padding:20px 48px;font-family:${SANS};font-size:12px;line-height:1.6;color:#7a6f66;text-align:center">
+Vous recevez ce message car vous êtes en contact avec ${escapeHtml(site.name)}.<br>
+<a href="${unsub}" style="color:#7a6f66">Ne plus recevoir de messages</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
   return { text, html, unsubscribeUrl: unsub };
 }
 

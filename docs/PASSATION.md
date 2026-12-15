@@ -21,6 +21,7 @@ intervenir. Aucun mot de passe ni aucune clé n'y figure : ils sont rangés dans
 | `/mon-espace` | Espace client : créations enregistrées et suivi des commandes |
 | `/mariage`, `/retouches` | Pages métier, avec leurs tarifs |
 | `/mentions-legales`, `/cgv`, `/confidentialite` | Pages légales |
+| `/bienvenue` | Page d'accueil des invités : présente le nouveau site, le bouton de l'e-mail d'invitation y mène (non référencée) |
 | `/desinscription/…` | Désinscription des invitations (lien en bas de chaque e-mail) |
 | `/llms.txt`, `/sitemap.xml`, `/robots.txt` | Référencement (moteurs de recherche et assistants IA) |
 
@@ -202,6 +203,9 @@ Construites pour inviter les contacts d'Eric sur le nouveau site avant les fête
   numéro, numéros ramenés au format `+33…`. Un contact connu est complété, jamais écrasé.
 - **Invitation** (table `Campaign`) : e-mail, SMS ou les deux ; `{prenom}` remplacé par le prénom. Envoi d'essai
   vers l'atelier avant le lancement.
+- **E-mail** : modèle mis en page (logo, photo, texte d'Eric, bouton, nouveautés du site, adresse), images servies
+  depuis `public/images/email/`. Son bouton mène à la page `/bienvenue` (et `/en/bienvenue`), page d'accueil des
+  invités, hors référencement.
 - **Envoi** (table `CampaignSend`, une ligne par contact et par canal) : le lancement met tout en file d'attente ;
   la tâche planifiée envoie par lots de 20 e-mails et 40 SMS toutes les 10 minutes, sous le plafond du jour.
   - E-mails : tous les jours de 8 h à 21 h.

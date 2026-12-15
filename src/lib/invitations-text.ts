@@ -4,13 +4,11 @@ export const DEFAULT_SUBJECT = "E-G Création ouvre son nouveau site";
 
 export const DEFAULT_EMAIL_BODY = `Bonjour {prenom},
 
-E-G Création, votre tailleur rue de Ponthieu, ouvre son nouveau site.
-
-Vous pouvez désormais y créer votre costume en 3D, parcourir nos tissus, trouver la coupe qui vous va en quelques questions et prendre rendez-vous en ligne, à l'atelier ou chez vous.
+E-G Création, votre tailleur rue de Ponthieu, ouvre son nouveau site. Vous pouvez désormais y composer votre costume en 3D, parcourir nos tissus et prendre rendez-vous en quelques clics.
 
 À l'approche des fêtes, c'est le bon moment pour préparer une tenue ou confier une retouche.
 
-Au plaisir de vous recevoir,
+Au plaisir de vous recevoir à l'atelier,
 Eric`;
 
 export const DEFAULT_SMS = "E-G Création ouvre son nouveau site : créez votre costume en 3D et prenez rendez-vous sur egcreation.fr";
